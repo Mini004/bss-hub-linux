@@ -1,0 +1,38 @@
+# gtq-polar: ported from Natro Macro paths/gtq-polar.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31.5 w
+  walk 9 a
+  walk 9 s
+  walk 58.5 a
+  walk 49.5 w
+  walk 3.375 a
+  walk 36 w
+  walk 60 d
+  walk 60 s
+  walk 9 a
+  walk 9 w
+else
+  ramp
+  cannon
+  tap , 4
+  sleep 100
+  down e
+  sleep 100
+  up e
+  down w
+  sleep 800
+  up w
+  tap space 2
+  sleep 2100
+  tap space
+  sleep 1000
+  walk 7 s+a
+  walk 9 a+w
+  walk 5 w
+end
+walk 5 s
+walk 2 d

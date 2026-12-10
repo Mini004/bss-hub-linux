@@ -1,0 +1,53 @@
+# gtq-riley: ported from Natro Macro paths/gtq-riley.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: 12/23/2024 - dully176 - Reworked Path.
+ramp
+down space
+sleep 100
+up space
+walk 2 d
+walk 1.8 w+d
+walk 32 d
+down space
+sleep 300
+up space
+walk 2 d
+walk 6 d+w
+walk 3 d
+tap . 2
+sleep 100
+down w
+down space
+sleep 300
+up w
+up space
+walk 2 w
+sleep 1000
+down space
+down d
+sleep 100
+up space
+sleep 100
+down space
+sleep 100
+up space
+sleep 100
+tap space
+up d
+sleep 100
+up space
+sleep 1000
+walk 20 d
+walk 2 w
+walk 12 w+d
+walk 10 w
+walk 6 s
+tap . 2
+sleep 100
+walk 5 w
+sleep 100
+down space
+sleep 300
+up space
+walk 6 w
+sleep 300

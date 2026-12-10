@@ -1,0 +1,41 @@
+# gtc-blueberrydis: ported from Natro Macro paths/gtc-blueberrydis.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: inside
+# credit: path 230629 noobyguy
+if walk
+  ramp
+  walk 88.875 s+a
+  walk 27 a
+  sleep 50
+  tap , 2
+  sleep 50
+  walk 30 w
+  walk 11.5 w+d
+  walk 2 d
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down a
+  sleep 700
+  tap space 2
+  sleep 4450
+  up a
+  tap space
+  sleep 1000
+  tap , 2
+  walk 10 a
+  walk 8 d
+  walk 10 w
+  tap .
+  sleep 100
+  walk 1.6 w
+  down w
+  down space
+  sleep 300
+  up space
+  tap space
+  sleep 1300
+end

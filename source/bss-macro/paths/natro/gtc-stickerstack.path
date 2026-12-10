@@ -1,0 +1,75 @@
+# gtc-stickerstack: ported from Natro Macro paths/gtc-stickerstack.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: edited by Lorddrak
+if cannon
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down d
+  sleep 1200
+  tap space 2
+  up d
+  sleep 6000
+  walk 22 d
+  walk 7 a
+  walk 11 s
+  down space
+  walk 1.5 s
+  up space
+  walk 1.5 s
+  down space
+  walk 1.5 s
+  up space
+  walk 9 s
+  walk 9 a
+  sleep 2000
+else
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31.5 w
+  walk 9 a
+  walk 9 s
+  walk 58.5 a
+  walk 49.5 w
+  walk 2.25 s+a
+  walk 36 a
+  tap , 2
+  down w
+  down space
+  sleep 300
+  up space
+  sleep 500
+  tap . 2
+  sleep 1000
+  down space
+  sleep 300
+  up space
+  held 6
+  up w
+  walk 6 d
+  walk 7 w
+  walk 6 a
+  walk 3 d
+  walk 32 w
+  walk 4 s
+  walk 8 a
+  down space
+  sleep 100
+  up space
+  walk 4 a
+  sleep 500
+  down space
+  sleep 100
+  up space
+  walk 6 a
+  tap . 4
+  walk 12 w
+  down space
+  sleep 100
+  up space
+  walk 14 w+a
+  walk 3 w
+end

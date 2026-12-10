@@ -1,0 +1,35 @@
+# gtp-strawberry: ported from Natro Macro paths/gtp-strawberry.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230729 noobyguy
+# credit: edited by Lorddrak
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31 w
+  walk 7 w+a
+  walk 30.25 a
+  walk 35 w+a
+  walk 3 s+d
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down d
+  down s
+  sleep 750
+  tap space 2
+  sleep 1000
+  up d
+  up s
+  sleep 800
+  tap space
+  tap . 2
+  sleep 2000
+  walk 10 w+d
+  walk 15 d
+  walk 15 w
+  walk 3 s+a
+end

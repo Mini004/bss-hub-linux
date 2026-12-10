@@ -1,0 +1,40 @@
+# gtp-cactus: ported from Natro Macro paths/gtp-cactus.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230729 noobyguy
+# credit: edited by Lorddrak
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31 w
+  walk 7.8 a
+  walk 10 s
+  walk 5 d
+  walk 1.5 w
+  walk 60 a
+  walk 49.5 w
+  walk 40 d
+  walk 5 s
+  walk 3 a
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down d
+  down s
+  sleep 890
+  tap space 2
+  sleep 2500
+  up d
+  sleep 1100
+  up s
+  tap space
+  tap , 4
+  sleep 600
+  walk 20 w+d
+  walk 15 d
+  walk 30 s
+  walk 3 a
+end

@@ -1,0 +1,23 @@
+# gtf-blueflower: ported from Natro Macro paths/gtf-blueflower.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+if cannon
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down a
+  sleep 675
+  tap space 2
+  sleep 2000
+  up a
+  sleep 1250
+  tap space
+  tap , 2
+  sleep 1000
+else
+  ramp
+  walk 86.875 s+a
+  walk 28 a
+  tap , 2
+end

@@ -1,0 +1,29 @@
+# gtp-spider: ported from Natro Macro paths/gtp-spider.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230729 noobyguy
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 37.5 w
+  walk 38 a+w
+  walk 9 s+d
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down s
+  sleep 1050
+  tap space 2
+  sleep 300
+  up s
+  tap space
+  tap , 4
+  sleep 1500
+  walk 20 w
+  walk 10 w+a
+  walk 10 a
+  walk 9 s+d
+end

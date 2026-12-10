@@ -1,0 +1,74 @@
+#!/bin/sh
+# Try Revolution Macro on alt N (this file is revo-alt1; revo-altN is a link to it, N from the name).
+# Revo is closed source; it is installed with `flatpak install --user` for that alt's user only, so
+# it runs as that alt's account and nothing else. On a Cordial alt (/etc/bss/revo-cordial-N) the
+# game runs on X11 with Sober's window class and revo-shim answers Revo's Sober commands.
+# Revo's window floats on workspace 1, hidden under fullscreen Sober. `toggle` (bound in alt 1's
+# sway config to Ctrl+Alt+Del and Ctrl+Alt+Backspace; the "Revo" button in alt 1's noVNC panel sends
+# the latter) puts it over the game: Sober leaves fullscreen as a borderless 1280x720 floating window
+# at 0,0, so the game looks the same. Windows are found by Wayland app_id or X11 class/title, because
+# for Revo's window capture both run on Xwayland (/etc/bss/x11-N, EXPERIMENTS 12-04).
+# Usage (the user, on the server): sudo revo-altN start|stop|restart   (sway runs `toggle` as bssN)
+set -eu
+n=$(basename "$0" | sed -n 's/^revo-alt\([0-9][0-9]*\)$/\1/p')
+[ -n "$n" ] || { echo "run as revo-altN" >&2; exit 2; }
+u=bss$n uid=$(id -u bss$n) app=com.revolutionmacro.RevolutionMacro
+sock=$(ls -t /run/user/$uid/sway-ipc.$uid.*.sock | head -1)
+as_alt() {
+  if [ "$(id -u)" = $uid ]; then "$@"
+  else sudo -u $u env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus "$@"; fi
+}
+sway() { as_alt swaymsg -s "$sock" "$@" >/dev/null; }
+# prints: Sober's con id, its fullscreen mode, Revo's con id (0 = no such window)
+ids() {
+  as_alt swaymsg -s "$sock" -t get_tree | python3 -c 'import json, sys
+s = fs = r = 0
+def walk(c):
+    global s, fs, r
+    # Cordial-hop: the game window while revo-shim hides it from Revo during an in-place hop
+    if {"org.vinegarhq.Sober", "Cordial-hop"} & {c.get("app_id"), (c.get("window_properties") or {}).get("class")}:
+        s, fs = c["id"], c.get("fullscreen_mode", 0)
+    if "Revolution Macro" in (c.get("app_id"), c.get("name") if c.get("pid") else None):
+        r = c["id"]
+    for k in c.get("nodes", []) + c.get("floating_nodes", []):
+        walk(k)
+walk(json.load(sys.stdin))
+print(s, fs, r)'
+}
+case "${1:-}" in
+start)
+  # MemoryMax: 15 GB with four games and the user's other applications; a Revo that grows is stopped here
+  # rather than the kernel picking a victim (Revo uses about 1.3 GB)
+  as_alt systemd-run --user --unit=revo-alt$n --collect -p MemoryMax=1800M \
+    --setenv=WAYLAND_DISPLAY=wayland-1 --setenv=SWAYSOCK="$sock" --setenv=XDG_CURRENT_DESKTOP=sway \
+    flatpak run $app
+  echo "Revo started. The Revo button in alt $n's viewer panel shows or hides it."
+  ;;
+toggle)
+  set -- $(ids)
+  if [ "$2" = 1 ]; then
+    # workspace 1 first: `move position` puts a floating window on the output's visible workspace
+    sway "workspace 1; [con_id=$1] move container to workspace 1, fullscreen disable, floating enable, resize set 1280 720, move position 0 0"
+    if [ "$3" != 0 ]; then sway "[con_id=$3] move container to workspace 1, floating enable, focus"; fi
+  else
+    sway "workspace 1; [con_id=$1] move container to workspace 1, fullscreen enable, focus"
+  fi
+  ;;
+stop)
+  as_alt flatpak kill $app 2>/dev/null || true
+  set -- $(ids)
+  sway "workspace 1; [con_id=$1] move container to workspace 1, fullscreen enable, focus"
+  ;;
+restart)
+  # the hub's "Restart Revo" (bss-ctl revo N): Revo's UI can hang (EXPERIMENTS 12-05). Its macro
+  # stops, its settings stay; shown over the game once its window is up.
+  "$0" stop || true
+  i=0; while pgrep -u $u -f $app >/dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done
+  as_alt systemctl --user stop revo-alt$n 2>/dev/null || true
+  "$0" start >/dev/null
+  i=0; while [ "$(ids | cut -d' ' -f3)" = 0 ] && [ $i -lt 60 ]; do sleep 0.5; i=$((i+1)); done
+  "$0" toggle 2>/dev/null || true
+  echo "Revo restarted on alt $n: press Start in it again"
+  ;;
+*) echo "usage: sudo revo-alt$n start|stop|restart" >&2; exit 2 ;;
+esac

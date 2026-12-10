@@ -1,0 +1,6 @@
+# gtf-dandelion: ported from Natro Macro paths/gtf-dandelion.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+ramp
+walk 39 s+a
+walk 14 a
+tap , 2

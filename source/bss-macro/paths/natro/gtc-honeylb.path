@@ -1,0 +1,7 @@
+# gtc-honeylb: ported from Natro Macro paths/gtc-honeylb.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+ramp
+walk 13 a+s
+walk 10 s
+tap . 3
+sleep 2000

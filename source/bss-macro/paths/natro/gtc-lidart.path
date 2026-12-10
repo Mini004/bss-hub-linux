@@ -1,0 +1,54 @@
+# gtc-lidart: ported from Natro Macro paths/gtc-lidart.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230212 zaappiix
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31.5 w
+  walk 9 a
+  walk 9 s
+  walk 58.5 a
+  walk 49.5 w
+  walk 3.375 a
+  walk 36 w
+  walk 54 d
+  walk 54 s
+  walk 58.5 d
+  walk 3 a
+  walk 57 w
+  walk 16 a
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down a
+  down s
+  sleep 1400
+  tap space 2
+  sleep 1100
+  up a
+  sleep 650
+  up s
+  tap space
+  tap . 4
+  sleep 1500
+  walk 4 d+w
+  walk 23 w
+  walk 9 a
+end
+walk 3 w
+walk 8 a
+walk 3.6 d
+walk 41 w
+down space
+sleep 100
+up space
+walk 21 w
+down space
+sleep 100
+up space
+walk 3 w
+sleep 1000

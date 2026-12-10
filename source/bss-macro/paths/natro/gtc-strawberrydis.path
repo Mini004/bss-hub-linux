@@ -1,0 +1,61 @@
+# gtc-strawberrydis: ported from Natro Macro paths/gtc-strawberrydis.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: dual path 230629 noobyguy
+if bees>25
+  ramp
+  down space
+  down d
+  sleep 100
+  up space
+  held 2
+  down w
+  held 1.8
+  up w
+  held 30
+  up d
+  down space
+  sleep 300
+  up space
+  walk 6 d
+  sleep 500
+  tap . 2
+  down space
+  sleep 100
+  up space
+  walk 3 w
+  sleep 1000
+  down space
+  down d
+  sleep 100
+  up space
+  sleep 300
+  tap space
+  up d
+  sleep 1000
+  walk 7.5 s+d
+else
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31.5 w
+  walk 9 a
+  walk 9 s
+  walk 58.5 a
+  walk 49.5 w
+  walk 20.25 a
+  tap . 4
+  walk 60.75 w
+  tap . 2
+  walk 9 s
+  walk 15.75 s+d
+  walk 30 a
+  walk 36 w
+  walk 28 a
+  walk 5 d
+  walk 3.5 s
+  walk 23.5 a
+  walk 3 s
+  walk 10 d
+  walk 3 a
+  walk 8 s
+end

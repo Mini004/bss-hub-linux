@@ -1,0 +1,18 @@
+# wf-rose: ported from Natro Macro paths/wf-rose.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230212 zaappiix
+# credit: [2024-01-15/rpertusio] Avoid using corner (Hive 1 and ramp) where character gets stuck after 2024-01-12 BSS update
+walk 12 w
+walk 20 a
+walk 8 d
+tap , 2
+walk 35 a
+walk 41 w
+walk 9 a
+walk 28 w
+walk 8 a
+walk 6 w+a
+walk 6 w
+walk 1.5 s
+walk 35 d
+walk 2.7 s

@@ -1,0 +1,18 @@
+# gtc-royaljellydis: ported from Natro Macro paths/gtc-royaljellydis.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+ramp
+cannon
+down e
+sleep 100
+up e
+down a
+sleep 750
+tap space 2
+sleep 2250
+down w
+sleep 1000
+up a
+sleep 1000
+up w
+sleep 2000
+walk 13 w

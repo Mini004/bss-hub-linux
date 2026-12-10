@@ -1,0 +1,25 @@
+# gtf-spider: ported from Natro Macro paths/gtf-spider.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230630 noobyguy adjusted line 7
+# credit: path 250927 dully176 - calibrated cannon path
+if cannon
+  ramp
+  cannon
+  down e
+  down s
+  sleep 100
+  up e
+  sleep 1075
+  tap space 2
+  up s
+  sleep 300
+  tap space
+  tap . 4
+  sleep 2000
+else
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31.5 w
+  walk 13 a+w
+end

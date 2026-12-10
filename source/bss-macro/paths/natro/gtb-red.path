@@ -1,0 +1,64 @@
+# gtb-red: ported from Natro Macro paths/gtb-red.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230629 noobyguy
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31.5 w
+  walk 9 a
+  walk 9 s
+  walk 58.5 a
+  walk 49.5 w
+  walk 20.25 a
+  tap . 4
+  walk 60.75 w
+  tap . 2
+  walk 9 s
+  walk 15.75 s+d
+  walk 29.7 a
+  walk 11.25 w
+  walk 13.5 a
+else
+  ramp
+  down space
+  down d
+  sleep 100
+  up space
+  held 2
+  down w
+  held 1.8
+  up w
+  held 30
+  down space
+  sleep 300
+  up space
+  down w
+  held 4
+  up w
+  held 3
+  up d
+  tap . 2
+  down space
+  sleep 100
+  up space
+  walk 3 w
+  sleep 1000
+  down space
+  down d
+  sleep 100
+  up space
+  sleep 300
+  tap space
+  up d
+  sleep 1000
+  walk 8 w+d
+  walk 1 w
+  walk 6.75 d
+  sleep 1000
+  tap . 4
+  sleep 100
+  walk 9 w
+  walk 3 w+a
+  walk 5 w+d
+end

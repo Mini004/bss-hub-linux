@@ -1,0 +1,9 @@
+# gtp-mushroom: ported from Natro Macro paths/gtp-mushroom.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: edited by Lorddrak
+ramp
+walk 36 s+a
+tap . 4
+walk 47 w
+walk 23 d
+walk 3 s+a

@@ -1,0 +1,14 @@
+# wf-pepper: ported from Natro Macro paths/wf-pepper.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: [2024-01-15/rpertusio] Avoid using corner (Hive 1 and ramp) where character gets stuck after 2024-01-12 BSS update
+# credit: [2024-01-15/rpertusio] Updated camera angle to 'follow' user to hive, less disorienting
+walk 42 d
+tap , 4
+walk 45 w
+walk 50 a
+walk 49 w
+tap . 2
+walk 13.5 w
+walk 1.5 s
+walk 10 d
+walk 2.7 s

@@ -1,0 +1,36 @@
+# gtf-pumpkin: ported from Natro Macro paths/gtf-pumpkin.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230630 noobyguy
+if cannon
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down d
+  down s
+  sleep 950
+  tap space 2
+  sleep 2700
+  up d
+  sleep 500
+  up s
+  sleep 600
+  tap space
+  tap , 4
+  sleep 1500
+else
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31 w
+  walk 7.8 a
+  walk 10 s
+  walk 5 d
+  walk 1.5 w
+  walk 60 a
+  walk 3.75 d
+  walk 38 w
+  walk 18 d+w
+  walk 10 w
+end

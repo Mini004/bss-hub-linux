@@ -1,0 +1,80 @@
+# wf-pinetree: ported from Natro Macro paths/wf-pinetree.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: cannon
+# credit: glider
+# credit: hive
+# credit: added MoveMethod condition to no-glider option misc 181123
+# credit: slightly altered tile measurements and optimised glider deployment SP 230405
+# credit: path with and without glider zaappiix 230212
+if bees<25 or walk
+  walk 31 w
+  walk 75 d
+  tap , 4
+  sleep 50
+  walk 20 w
+  walk 3 w+a
+  walk 18 w
+  walk 6 w+d
+  walk 10 d
+  walk 2 a
+  down w
+  held 6
+  down space
+  sleep 200
+  up space
+  held 108
+  up w
+  switch slot
+    case 3
+      walk 2.7 s
+    default
+      walk 1.5 s
+      walk 35 d
+      walk 2.7 s
+  end
+else
+  walk 30 w
+  walk 25 a
+  walk 2 w
+  walk 30 s
+  walk 23 s+d
+  walk 7 s
+  walk 5 d
+  walk 12 s
+  down space
+  sleep 100
+  up space
+  walk 9.5 s
+  walk 4 d
+  sleep 200
+  keydelay 150
+  tap shift
+  repeat 4
+    tap .
+    sleep 50
+  end
+  keydelay 0
+  sleep 100
+  down e
+  sleep 10
+  up e
+  sleep 10
+  repeat 2
+    down space
+    sleep 200
+    up space
+    sleep 200
+  end
+  sleep 3800
+  down space
+  sleep 100
+  up space
+  sleep 500
+  tap shift
+  walk 3.3 s
+  walk 3 d
+  walk 1 w
+  walk 32 d
+  walk 5 w
+  walk 4 s
+end

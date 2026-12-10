@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Add one Cordial account slot. No passwords, auth files, private links or existing clients.
+set -euo pipefail
+exec 9>/run/lock/bss-account-new.lock
+flock -n 9 || { echo 'Another account is being added' >&2; exit 1; }
+avail=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)
+[ "$avail" -ge 2252800 ] || { echo 'Need at least 2.2 GB available RAM for another account' >&2; exit 1; }
+n=0
+# From 1: a fresh install (the Hyper-V tester VM) starts empty; on this PC bss1-bss3 exist already.
+for candidate in 1 2 3 4 5 6; do
+ if ! id "bss$candidate" >/dev/null 2>&1 || { [ -f "/var/lib/bss/debian-revo/accounts/bss$candidate" ] && [ ! -f "/var/lib/bss/debian-revo/accounts/bss$candidate.ready" ]; }; then n=$candidate; break; fi
+done
+[ "$n" != 0 ] || { echo 'All six account slots already exist' >&2; exit 1; }
+/usr/local/lib/bss/instance-new.sh "$n" >/dev/null
+printf 'cordial\n' > "/etc/bss/runtime-$n"
+# Revolution Macro, when its bundle is on this machine (the user's choice for every alt, 2026-12-04).
+# Before the first game start: it may restart this alt's sway. stdout stays the hub's JSON.
+if [ -r /var/lib/bss/RevolutionMacro.flatpak ]; then /usr/local/lib/bss/revo-setup "$n" >&2; fi
+u=bss$n
+uid=$(id -u "$u")
+acct_home=/home/$u
+install -d -o "$u" -g "$u" "$acct_home/.config/bss"
+if [ ! -f "$acct_home/.config/bss/alt.conf" ]; then
+cat > "$acct_home/.config/bss/alt.conf" <<EOF
+slot=$n
+speed=28
+auto_speed=true
+tad_role=off
+tad_source=0
+bees=1
+field=sunflower
+sprinkler=none
+EOF
+fi
+chown "$u:$u" "$acct_home/.config/bss/alt.conf"
+# The shared environment selects this installation's Cordial Flatpak.
+. /usr/local/lib/bss/cordial-env
+cap_dir="$acct_home/$CORDIAL_PROFILES/default"
+install -d -o "$u" -g "$u" "$cap_dir"
+printf '{"DFIntTaskSchedulerTargetFps":30}\n' > "$cap_dir/flags.json"
+chown "$u:$u" "$cap_dir/flags.json"
+chown -R "$u:$u" "$acct_home/${CORDIAL_PROFILES%%/*}"
+systemd-run --quiet --user -M "$u@" --unit=game --collect --setenv=WAYLAND_DISPLAY=wayland-1 \
+ "${CORDIAL_ENV[@]}" "${CORDIAL_CMD[@]}"
+touch "/var/lib/bss/debian-revo/accounts/$u.ready"
+printf '{"n":%s,"stage":"login"}\n' "$n"

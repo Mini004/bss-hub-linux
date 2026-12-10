@@ -1,0 +1,17 @@
+[Unit]
+Description=BSS viewer
+After=network.target
+
+[Service]
+User=bsshub
+Environment=HOME=/var/lib/bsshub
+Environment=BSS_HUB_LISTEN=127.0.0.1:8090
+WorkingDirectory=/var/lib/bsshub
+ExecStart=/usr/local/bin/bss-hub
+Restart=on-failure
+RestartSec=3
+MemoryMax=200M
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# revo-setup N (installed /usr/local/lib/bss/revo-setup, run as root): set alt N up for Revolution
+# Macro, the closed-source BSS macro the user licenses (EXPERIMENTS 12-03/12-04). Idempotent.
+# account-new runs it for every new alt when the Revo bundle is present.
+#   - Revo installed `--user` for bssN from /var/lib/bss/RevolutionMacro.flatpak, on X11 (no Wayland
+#     socket), where it can capture a window on sway; /usr/local/sbin/revo-altN starts/stops/toggles it
+#   - the game on Xwayland (/etc/bss/x11-N, read by bss-ctl); on a Cordial alt also: X11 for Cordial's
+#     Flatpak, its window renamed to Sober's class (sober-window) and Revo's Sober commands answered
+#     (revo-shim, first in the alt's user PATH)
+#   - the alt's sway: Xwayland on, game windows fullscreen, Ctrl+Alt+Backspace/Del toggle Revo
+# If the sway config changed, the alt's sway is restarted (that closes its game): rejoin afterwards.
+set -euo pipefail
+n=${1:?usage: revo-setup N}
+[[ "$n" =~ ^[0-9]{1,2}$ ]] || { echo "instance must be a number" >&2; exit 2; }
+u=bss$n
+id "$u" >/dev/null 2>&1 || { echo "no such instance: $u" >&2; exit 2; }
+uid=$(id -u "$u") h=/home/$u
+app=com.revolutionmacro.RevolutionMacro cordial=io.github.luohoa97.Cordial
+bundle=/var/lib/bss/RevolutionMacro.flatpak bin=/usr/local/lib/bss/revo-bin
+runtime=$(cat "/etc/bss/runtime-$n" 2>/dev/null || echo sober)
+as_user() { sudo -u "$u" XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"; }
+
+# Revo may need a runtime not used by Cordial; each alt has its own user install.
+as_user flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+if ! as_user flatpak info --user "$app" >/dev/null 2>&1; then
+  [ -r "$bundle" ] || { echo "no Revo bundle at $bundle" >&2; exit 1; }
+  as_user flatpak install --user --noninteractive -y "$bundle" >/dev/null
+fi
+as_user flatpak override --user --nosocket=wayland "$app"
+[ "$n" = 1 ] || ln -sfn revo-alt1 "/usr/local/sbin/revo-alt$n"
+echo "the game on X11 for Revo (revo-setup)" > "/etc/bss/x11-$n"
+
+if [ "$runtime" = cordial ]; then
+  # Flatpak drops x11 while fallback-x11 is set and Wayland works, and removing fallback-x11 removes
+  # x11 too, so x11 is added after (EXPERIMENTS 12-04)
+  as_user flatpak override --user --nosocket=fallback-x11 "$cordial"
+  as_user flatpak override --user --socket=x11 "$cordial"
+  echo "Revo drives Cordial here: revo-shim answers its Sober commands (revo-setup)" > "/etc/bss/revo-cordial-$n"
+  install -d -o "$u" -g "$u" "$h/.config/environment.d"
+  # after Ubuntu's /usr/lib/environment.d/99-environment.conf, which sets PATH again from
+  # /etc/environment: a 60- file was lost at every boot (12-07, Revo then ran the real Sober)
+  rm -f "$h/.config/environment.d/60-bss-revo.conf"
+  printf '%s\n' '# bss-macro: revo-shim first, for the commands Revo runs through Flatpak (revo-setup)' \
+    "PATH=$bin:\${PATH}" > "$h/.config/environment.d/995-bss-revo.conf"
+  chown "$u:$u" "$h/.config/environment.d/995-bss-revo.conf"
+  # environment.d applies from the next user session; set it now too
+  p=$(systemctl --user -M "$u@" show-environment | sed -n 's/^PATH=//p')
+  case ":$p:" in
+    *":$bin:"*) ;;
+    *) systemctl --user -M "$u@" set-environment "PATH=$bin:$p"
+       systemctl --user -M "$u@" try-restart flatpak-session-helper.service ;;
+  esac
+fi
+
+c=$h/.config/sway/config
+if ! grep -q "revo-alt$n toggle" "$c"; then
+  [ -e "$c.bak-revo" ] || cp -p "$c" "$c.bak-revo"
+  sed -i 's/^xwayland disable$/xwayland enable/' "$c"
+  cat >> "$c" <<EOF
+# Revolution Macro (revo-setup): the game on Xwayland (Cordial's window gets Sober's class from
+# sober-window); Ctrl+Alt+Del / Ctrl+Alt+Backspace (the Revo button in this alt's noVNC panel) put
+# Revo over the game and back. Undo: config.bak-revo.
+for_window [class="^(Cordial|org\.vinegarhq\.Sober)\$"] fullscreen enable
+bindsym --inhibited Ctrl+Mod1+Delete exec /usr/local/sbin/revo-alt$n toggle
+bindsym --inhibited Ctrl+Mod1+BackSpace exec /usr/local/sbin/revo-alt$n toggle
+exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP=sway
+EOF
+  chown "$u:$u" "$c"
+  systemctl --user -M "$u@" restart bss-sway.service
+  # restart returns before sway is up. account-new starts Cordial's launcher right after this, which
+  # then found no wayland-1, closed, and left the new account's Screen black (2026-12-08). Sway starts
+  # websockify itself, so its noVNC port listening means the display is there.
+  for _ in $(seq 1 30); do ss -ltn | grep -q "127.0.0.1:$((6079 + n)) " && break; sleep 0.5; done
+  echo "alt $n: sway restarted with Xwayland; rejoin it (bss-ctl join $n)"
+fi
+echo "alt $n ($runtime) set up for Revo: sudo revo-alt$n start"

@@ -1,0 +1,5 @@
+# Sourced by the old root and per-alt helpers: patched Flatpak, branch master.
+flatpak_data=data
+CORDIAL_ENV=()
+CORDIAL_CMD=(flatpak run --branch=master io.github.luohoa97.Cordial)
+CORDIAL_PROFILES=.var/app/io.github.luohoa97.Cordial/$flatpak_data/cordial/profiles

@@ -1,0 +1,44 @@
+# gtc-normalmm: ported from Natro Macro paths/gtc-normalmm.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230630 noobyguy - walk updated
+# credit: adjusted for memory match OAC
+if walk
+  ramp
+  walk 69 s+a
+  tap . 4
+  walk 30 w
+  walk 20 w+d
+  tap . 2
+  walk 43.5 w
+  walk 16 d
+  down w
+  sleep 200
+  down space
+  sleep 100
+  up space
+  sleep 800
+  up w
+  tap , 2
+  walk 29.25 w
+  walk 15 w+a
+  walk 8 a
+  walk 15 w+a
+  walk 3.5 d
+  walk 11 s
+  tap , 2
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  sleep 2500
+  walk 30 w
+  walk 2 s
+  walk 22 a
+  walk 12 d
+  walk 3 a
+  walk 5 w
+  tap . 2
+end
+sleep 1000

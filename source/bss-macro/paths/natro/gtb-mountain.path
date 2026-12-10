@@ -1,0 +1,31 @@
+# gtb-mountain: ported from Natro Macro paths/gtb-mountain.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31.5 w
+  walk 9 a
+  walk 9 s
+  walk 58.5 a
+  walk 49.5 w
+  walk 3.375 a
+  walk 36 w
+  walk 54 d
+  walk 54 s
+  walk 58.5 d
+  walk 15.75 w+a
+  walk 13.5 w
+  tap . 4
+  walk 27 d
+  walk 18 s
+  walk 27 d
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  sleep 3000
+  walk 40.5 d
+end

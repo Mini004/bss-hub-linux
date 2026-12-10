@@ -1,0 +1,45 @@
+# gtc-clock: ported from Natro Macro paths/gtc-clock.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+if walk
+  ramp
+  walk 44.75 s+a
+  walk 28 a
+  walk 10 s
+  walk 6 a
+  walk 12 s+a
+  sleep 500
+  walk 1.5 d
+  walk 12.2 w
+  walk 14 a
+  walk 1.5 d+s
+  walk 15 s
+  walk 7.5 a
+  sleep 500
+  walk 1.75 d
+  walk 4 w
+  walk 22.5 a
+  tap , 2
+  walk 40 w
+  walk 1 s
+  walk 20 d
+  walk 5 w
+  walk 16 a
+  walk 15 w
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down w
+  down a
+  sleep 1500
+  tap space 2
+  sleep 8000
+  up w
+  up a
+  walk 15 s
+  walk 3.5 d
+  walk 2 d+s
+  walk 1 s
+end

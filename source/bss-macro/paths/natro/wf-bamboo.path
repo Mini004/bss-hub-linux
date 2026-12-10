@@ -1,0 +1,21 @@
+# wf-bamboo: Natro Team's published walking return (GPL-3.0).
+# Source: NatroTeam/Paths-Patterns 5c6277bdc230f80b9c0d0cb5266d6fc4f10dbc79
+# paths/built-in/wf-bamboo.ahk. Converted unchanged; no walking times tuned.
+# The NatroMacro 1.1.2 portal return missed its E target on our client (2026-11-15).
+# credit: path 230212 zaappiix
+# credit: 2024-01-15/rpertusio: avoid the Hive 1/ramp corner; align with spawn at Hive 3
+walk 16 a
+walk 5 d
+tap . 2
+walk 75 d
+walk 64 w
+walk 5.5 w+d
+walk 36 w
+switch slot
+  case 3
+    walk 2.7 s
+  default
+    walk 1.5 s
+    walk 35 d
+    walk 2.7 s
+end

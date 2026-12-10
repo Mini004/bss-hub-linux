@@ -1,0 +1,28 @@
+# gtf-bamboo: ported from Natro Macro paths/gtf-bamboo.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: walk path 230212 zaappiix - adjusted line 9 and line 13 delays
+# credit: cannon path 230630 nooby - updated line 7 and 8
+if cannon
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down a
+  sleep 1250
+  tap space 2
+  sleep 1000
+  up a
+  sleep 1200
+  tap space
+  tap , 2
+  sleep 2000
+else
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 23.5 w
+  walk 31.5 w+d
+  walk 10 d
+  tap . 2
+end

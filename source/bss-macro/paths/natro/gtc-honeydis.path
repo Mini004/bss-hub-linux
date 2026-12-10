@@ -1,0 +1,6 @@
+# gtc-honeydis: ported from Natro Macro paths/gtc-honeydis.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+walk 1 w
+walk 9.2*(7-slot)+10 a
+walk 2 s+d
+walk 2 s

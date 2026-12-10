@@ -1,0 +1,9 @@
+[package]
+name = "bss-path"
+description = "The plain path language: parse .path files and expand them for a hive slot / move method / bee count"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true

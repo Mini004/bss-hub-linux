@@ -1,0 +1,2 @@
+﻿Natro Macro's gather patterns, copied unchanged from github.com/NatroTeam/NatroMacro (patterns/*.ahk), GPL-3.0, Natro Team.
+Run as written by bssctl's pattern interpreter (crates/ctl/src/pattern.rs); installed to /usr/local/share/bss/patterns by tools/win/deploy.ps1 -Install.

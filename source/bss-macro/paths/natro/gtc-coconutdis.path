@@ -1,0 +1,44 @@
+# gtc-coconutdis: ported from Natro Macro paths/gtc-coconutdis.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: paths 230629 noobyguy
+ramp
+down space
+down d
+sleep 100
+up space
+held 2
+down w
+held 1.8
+up w
+held 30
+up d
+down space
+sleep 300
+up space
+walk 4 d
+walk 5 w
+walk 3 d
+down space
+sleep 300
+up space
+walk 6 w
+walk 2 a+w
+walk 8 w
+down w
+down d
+held 11
+down space
+up d
+sleep 200
+up space
+sleep 1100
+down space
+sleep 200
+up space
+walk 4 w
+tap ,
+walk 30 w
+sleep 100
+tap .
+walk 15.7 a
+walk 8 w

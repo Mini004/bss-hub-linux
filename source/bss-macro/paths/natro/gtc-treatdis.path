@@ -1,0 +1,38 @@
+# gtc-treatdis: ported from Natro Macro paths/gtc-treatdis.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230630 noobyguy - walk updated
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 30 w
+  walk 20 w+d
+  tap . 2
+  walk 43.5 w
+  walk 16 d
+  down w
+  sleep 200
+  down space
+  sleep 100
+  up space
+  sleep 800
+  up w
+  tap , 2
+  walk 29.25 w
+  walk 17 w+a
+  walk 3 w
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down a
+  sleep 1810
+  tap space 2
+  sleep 1925
+  up a
+  tap space
+  tap . 4
+  sleep 1500
+end

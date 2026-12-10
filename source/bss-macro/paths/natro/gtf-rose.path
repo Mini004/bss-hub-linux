@@ -1,0 +1,39 @@
+# gtf-rose: ported from Natro Macro paths/gtf-rose.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230630 noobyguy
+# credit: path 250927 dully176 - calibrated cannon path
+if cannon
+  ramp
+  cannon
+  tap . 2
+  down e
+  down w
+  sleep 100
+  up e
+  sleep 580
+  tap space 2
+  up w
+  sleep 3050
+  tap space
+  sleep 2000
+else
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31 w
+  walk 7.8 a
+  walk 10 s
+  walk 5 d
+  walk 1.5 w
+  walk 60 a
+  walk 3.75 d
+  walk 38 w
+  tap , 4
+  walk 14 d
+  walk 15 w+a
+  walk 1 s
+  sleep 200
+  walk 16 d
+  walk 49 w
+  tap . 2
+end

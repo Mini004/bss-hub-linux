@@ -1,0 +1,17 @@
+# wf-mushroom: ported from Natro Macro paths/wf-mushroom.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: [2024-01-15/rpertusio] Avoid using corner (Hive 1 and ramp) where character gets stuck after 2024-01-12 BSS update
+# credit: [2024-01-15/rpertusio] Aligns with default SpawnLocation, saves walking if player chose Hive 3
+walk 13.5 w
+walk 27 a
+tap , 4
+walk 11.5 a
+walk 72 w
+switch slot
+  case 3
+    walk 2.7 s
+  default
+    walk 1.5 s
+    walk 35 d
+    walk 2.7 s
+end

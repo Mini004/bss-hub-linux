@@ -1,0 +1,16 @@
+# gtc-gingerbread: ported from Natro Macro paths/gtc-gingerbread.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+ramp
+tap . 2
+walk 4.7 d
+down space
+walk 1.5 w
+up space
+sleep 600
+walk 6 w
+tap . 2
+walk 25 w
+walk 3 w+d
+walk 15 w
+walk 2 w+d
+walk 12.5 w

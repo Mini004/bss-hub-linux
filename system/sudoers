@@ -1,0 +1,3 @@
+# Only the old viewer's root helpers and thumbnail command as managed alt users.
+bsshub ALL=(root) NOPASSWD: /usr/local/lib/bss/bss-ctl *, /usr/local/lib/bss/account-new
+bsshub ALL=(%bssalts) NOPASSWD: /usr/bin/env ^XDG_RUNTIME_DIR=/run/user/[0-9]+ WAYLAND_DISPLAY=wayland-1 timeout -k 2 10 /usr/local/bin/bssctl thumb 4$

@@ -1,0 +1,44 @@
+# gtp-clover: ported from Natro Macro paths/gtp-clover.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: going to corner
+# credit: out of corner
+# credit: going to corner
+# credit: out of corner
+# credit: by Lorddrak for beesmas (stockings pmo)
+if walk
+  ramp
+  walk 44.75 s+a
+  walk 52.5 a
+  walk 2.8 s+d
+  walk 7.7 s
+  walk 20.5 a
+  walk 6.5 w
+  walk 20 w+a
+  walk 3 w
+  walk 3 a
+  walk 5 d
+  walk 10 d+w
+  walk 3 s
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down a
+  down w
+  sleep 525
+  tap space 2
+  sleep 1250
+  up w
+  sleep 3000
+  up a
+  tap space
+  sleep 700
+  walk 20 w+a
+  walk 3 w
+  walk 3 a
+  walk 5 d
+  walk 10 d+w
+  walk 3 s
+end

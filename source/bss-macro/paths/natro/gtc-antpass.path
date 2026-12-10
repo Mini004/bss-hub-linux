@@ -1,0 +1,28 @@
+# gtc-antpass: ported from Natro Macro paths/gtc-antpass.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+walk 3 w
+walk 52 a
+walk 3 w
+down w
+down space
+sleep 300
+up space
+walk 5 d
+down space
+sleep 300
+up space
+up w
+sleep 500
+walk 2 w
+walk 15 d
+walk 6 w+d
+walk 7 w
+walk 5 s+a
+walk 23 w
+walk 12 a
+walk 8 a+w
+walk 10 w
+walk 5 d
+walk 25 w+d
+walk 25 a
+walk 17 s

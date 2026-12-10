@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# bss-ctl VERB N — the ONLY privileged entry point the dashboard (bss-hub) uses.
+# Installed root-owned at /usr/local/lib/bss/bss-ctl. Fixed verbs; N must name an existing bssN user.
+#   join N         restart the alt's Roblox client straight into Bee Swarm. Uses the private server in
+#                  /etc/bss/server-link-N, else /etc/bss/server-link (all alts), when one exists: a
+#                  roblox.com game link with private server game link  or a share link (share?code=...&type=Server).
+#                  Then finishes the arrival as the alt's own user (unit "arrive": keep the pointer moving
+#                  while the game loads, close the tutorial popup, claim a hive). `join N noarrive` skips that.
+#   join-public N  same, but always a public server
+#   stop N         stop the client (wrapper unit + Flatpak app scope)
+#   restart N      restart the alt's whole systemd user session (sway, wayvnc, noVNC, client)
+#   revo N         restart the alt's Revolution Macro and show it (`revo-altN restart`)
+#   link-set N     save this alt's private server link from one line on stdin (empty: remove it)
+#   link-status N  say which kind of link the alt joins with (never the link)
+#   link-get N     the alt's own link on stdout (the hub's Copy link button; never the shared link)
+# Per alt: /etc/bss/runtime-N = sober | cordial.  /etc/bss/cordial-branch = Flatpak branch for Cordial
+# (e.g. "master" for our patched build; default: the installed one).  /etc/bss/x11-N = the game on
+# X11 (Xwayland), for Revolution Macro.
+set -euo pipefail
+verb=${1:-}
+n=${2:-}
+[[ "$n" =~ ^[0-9]{1,2}$ ]] || { echo "instance must be a number" >&2; exit 2; }
+place=1537690962
+link_key=privateServerLinkCode
+if [ "$verb" = link-get ]; then
+  # The hub's Copy link button (the user's wish, 12-05): an alt's own link
+  # (/etc/bss/server-link-N) on stdout, for the hub only. Never the shared /etc/bss/server-link.
+  f="/etc/bss/server-link-$n"
+  [ -r "$f" ] || { echo "no own private server link for $n (set it with Server link / Link first)" >&2; exit 1; }
+  head -n 1 "$f"
+  exit 0
+fi
+u="bss$n"
+id "$u" >/dev/null 2>&1 || { echo "no such instance: $u" >&2; exit 2; }
+uid=$(id -u "$u")
+runtime=$(cat "/etc/bss/runtime-$n" 2>/dev/null || echo sober)
+as_user() { sudo -u "$u" XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"; }
+
+stop_client() {
+  systemctl --user -M "$u@" stop arrive.service sober-window.service 2>/dev/null || true
+  systemctl --user -M "$u@" stop game.service 2>/dev/null || true
+  as_user flatpak kill org.vinegarhq.Sober 2>/dev/null || true
+  as_user flatpak kill io.github.luohoa97.Cordial 2>/dev/null || true
+}
+
+# The private server's link code is a capability: it is never echoed.
+# This alt's own link file first, then the one for every alt.
+link_file() {
+  local f
+  for f in "/etc/bss/server-link-$n" /etc/bss/server-link; do
+    if [ -r "$f" ]; then echo "$f"; return 0; fi
+  done
+}
+# Natro's two formats (its PossibleServers / RunDeeplink): the game link's private server game link 
+# (joined with linkCode=, as before) and the share link's share?code=...&type=Server (joined with
+# roblox://navigation/share_links). Prints "link CODE" or "share CODE"; nothing if neither.
+link_code() {
+  local f c
+  f=$(link_file)
+  [ -n "$f" ] || return 0
+  c=$(grep -oE "$link_key=[0-9A-Za-z_-]{8,64}" "$f" | head -1 | cut -d= -f2 || true)
+  if [ -n "$c" ]; then echo "link $c"; return 0; fi
+  c=$(grep -oE 'share\?code=[0-9A-Za-z]{8,64}&type=Server' "$f" | head -1 | cut -d= -f2 | cut -d'&' -f1 || true)
+  if [ -n "$c" ]; then echo "share $c"; return 0; fi
+  echo "$f has no private server code (neither private server game link  nor share?code=...&type=Server)" >&2
+}
+
+start_client() {  # $1 = roblox:// link
+  local link=$1
+  case "$runtime" in
+    sober)
+      # /etc/bss/x11-N: Sober on Xwayland (the Revo trial on alt 1; needs `xwayland enable` in that
+      # alt's sway). Sober refuses to run without its Wayland permission, so it keeps it and gets no
+      # Wayland display instead; it then falls back to X11 (DISPLAY from the user manager).
+      local wl=wayland-1
+      [ -e "/etc/bss/x11-$n" ] && wl=no-wayland-0
+      systemd-run --quiet --user -M "$u@" --unit=game --collect --description="Roblox (Sober) for $u" \
+        --setenv=WAYLAND_DISPLAY=$wl flatpak run org.vinegarhq.Sober "$link" ;;
+    cordial)
+      # the Flatpak (this PC) or the .deb with D3D12 settings (Hyper-V tester VM)
+      . /usr/local/lib/bss/cordial-env
+      # /etc/bss/x11-N: the game window on Xwayland (CORDIAL_X11) with Sober's WM_CLASS, for Revo
+      # (needs `xwayland enable` in that alt's sway; same as cordial-join)
+      local x11=()
+      [ -e "/etc/bss/x11-$n" ] && x11=(--setenv=CORDIAL_X11=1)
+      systemd-run --quiet --user -M "$u@" --unit=game --collect --description="Roblox (Cordial) for $u" \
+        --setenv=WAYLAND_DISPLAY=wayland-1 "${x11[@]}" "${CORDIAL_ENV[@]}" "${CORDIAL_CMD[@]}" \
+        --profile default --play "$link"
+      if [ ${#x11[@]} -gt 0 ]; then
+        systemd-run --quiet --user -M "$u@" --unit=sober-window --collect /usr/local/lib/bss/sober-window
+      fi ;;
+    *) echo "unknown runtime $runtime in /etc/bss/runtime-$n" >&2; exit 2 ;;
+  esac
+}
+
+# After the client starts: wait for Bee Swarm (moving the pointer, which Cordial needs or the game
+# hangs on "Loading"), close the tutorial popup and claim the alt's hive. Runs as the alt's user;
+# its notes land in that user's journal (unit "arrive"), where the dashboard reads them.
+start_arrive() {
+  [ -x /usr/local/bin/bssctl ] || return 0
+  # RuntimeMaxSec: a hung arrival (frozen screen capture, 2026-11-25/26: 3.5 h and 14 h) held the
+  # alt's nav lock, so its farm could only report "another bssctl nav is already driving this alt".
+  systemd-run --quiet --user -M "$u@" --unit=arrive --collect -p RuntimeMaxSec=480 --description="Bee Swarm arrival for $u" \
+    --setenv=WAYLAND_DISPLAY=wayland-1 /usr/local/bin/bssctl nav arrive
+}
+
+case "$verb" in
+  stop)
+    stop_client
+    echo "stopped $u" ;;
+  join|join-public)
+    link="roblox://experiences/start?placeId=$place"
+    where="a public server"
+    if [ "$verb" = join ]; then
+      read -r kind code <<<"$(link_code)" || true
+      case "${kind:-}" in
+        link) link="$link&linkCode=$code"; where="the private server" ;;
+        share) link="roblox://navigation/share_links?code=$code&type=Server"; where="the private server (share link)" ;;
+      esac
+    fi
+    stop_client
+    sleep 2
+    start_client "$link"
+    if [ "${3:-}" != noarrive ]; then start_arrive; fi
+    echo "joining $where with $runtime as $u" ;;
+  restart)
+    systemctl restart "user@$uid.service"
+    echo "restarted $u's session" ;;
+  revo)
+    # the hub's "Restart Revo": Revo's UI can hang (EXPERIMENTS 12-05); its macro stops, its
+    # settings stay, and it comes up shown over the game
+    [ -x "/usr/local/sbin/revo-alt$n" ] || { echo "alt $n has no Revo (revo-setup)" >&2; exit 2; }
+    "/usr/local/sbin/revo-alt$n" restart ;;
+  link-set)
+    # One line on stdin (from the dashboard): this alt's private server link, kept in
+    # /etc/bss/server-link-N (root, 600) as a clean link of the same kind. Empty: removed, so the
+    # shared /etc/bss/server-link applies. Never echoed.
+    line=""
+    IFS= read -r -n 400 line || true
+    f="/etc/bss/server-link-$n"
+    if [ -z "${line//[[:space:]]/}" ]; then
+      rm -f "$f"
+      echo "alt $n's own link removed; it uses the shared link"
+      exit 0
+    fi
+    c=$(printf '%s' "$line" | grep -oE "$link_key=[0-9A-Za-z_-]{8,64}" | head -1 | cut -d= -f2 || true)
+    if [ -n "$c" ]; then
+      clean="https://www.roblox.com/games/$place/?${link_key}=$c"; kind="game link"
+    else
+      c=$(printf '%s' "$line" | grep -oE 'share\?code=[0-9A-Za-z]{8,64}&type=Server' | head -1 | cut -d= -f2 | cut -d'&' -f1 || true)
+      [ -n "$c" ] || { echo "not a private server link: paste a roblox.com link with private server game link  or share?code=...&type=Server" >&2; exit 2; }
+      clean="https://www.roblox.com/share?code=$c&type=Server"; kind="share link"
+    fi
+    install -d -m 755 /etc/bss
+    tmp=$(mktemp "/etc/bss/.server-link-$n.XXXXXX")
+    printf '%s\n' "$clean" > "$tmp"
+    chmod 600 "$tmp"
+    mv -f "$tmp" "$f"
+    echo "saved for alt $n ($kind); used from its next join" ;;
+  link-status)
+    # which link this alt joins with, by kind only
+    own=no
+    [ -r "/etc/bss/server-link-$n" ] && own=yes
+    read -r kind code <<<"$(link_code 2>/dev/null)" || true
+    case "${kind:-}" in link) k="game link" ;; share) k="share link" ;; *) k="" ;; esac
+    if [ -z "$k" ]; then echo "No private server link: joins a public server"
+    elif [ "$own" = yes ]; then echo "Own link set ($k)"
+    else echo "Shared link ($k), as every alt without its own"; fi ;;
+  *)
+    echo "usage: bss-ctl join|join-public|stop|restart|revo|link-set|link-status N [noarrive] | link-get N" >&2; exit 2 ;;
+esac

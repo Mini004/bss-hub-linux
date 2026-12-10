@@ -1,0 +1,29 @@
+# wf-blueflower: ported from Natro Macro paths/wf-blueflower.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: going to blue portal
+# credit: blue portal
+# credit: going to hive
+# credit: hive
+# credit: made by Lorddrak
+walk 18 d
+walk 8 a
+walk 65 w
+walk 10 d
+walk 4 s
+walk 3 a
+tap . 2
+sleep 200
+down e
+sleep 50
+up e
+sleep 1500
+walk 5 d
+walk 2 a
+walk 5 s+a
+walk 22 a
+walk 3 d
+walk 8 s
+walk 10 a
+walk 10 d
+walk 5 w
+walk 4 s

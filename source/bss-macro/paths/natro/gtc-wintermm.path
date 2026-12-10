@@ -1,0 +1,66 @@
+# gtc-wintermm: ported from Natro Macro paths/gtc-wintermm.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31.5 w
+  walk 9 a
+  walk 9 s
+  walk 58.5 a
+  walk 49.5 w
+  walk 2.25 s+a
+  walk 36 a
+  tap , 2
+  down w
+  down space
+  sleep 300
+  up space
+  sleep 500
+  tap . 2
+  sleep 1000
+  down space
+  sleep 300
+  up space
+  held 6
+  up w
+  walk 6 d
+  walk 42 w
+  down a
+  held 7
+  down space
+  sleep 100
+  up space
+  held 7
+  down space
+  sleep 100
+  up space
+  held 10
+  up a
+  walk 3.75 d
+  walk 6 s
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down d
+  down s
+  sleep 1150
+  tap space 2
+  sleep 4050
+  up s
+  sleep 1000
+  up d
+  sleep 2200
+  tap . 4
+  walk 14 a
+  walk 4 w+a
+  down space
+  sleep 500
+  up space
+  down a
+  held 8.5
+  up a
+end

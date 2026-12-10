@@ -1,0 +1,23 @@
+# gtc-rbpdelevel: ported from Natro Macro paths/gtc-rbpdelevel.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+ramp
+cannon
+down e
+sleep 100
+up e
+down d
+sleep 530
+tap space 2
+up d
+sleep 3500
+tap space
+sleep 1200
+walk 20 d+w
+walk 8.5 s
+down space
+sleep 200
+up space
+down d
+sleep 250
+up d
+sleep 1000

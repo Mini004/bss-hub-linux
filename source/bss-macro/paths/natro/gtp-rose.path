@@ -1,0 +1,48 @@
+# gtp-rose: ported from Natro Macro paths/gtp-rose.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230729 noobyguy
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31 w
+  walk 7.8 a
+  walk 10 s
+  walk 5 d
+  walk 1.5 w
+  walk 60 a
+  walk 3.75 d
+  walk 38 w
+  tap , 4
+  walk 14 d
+  walk 15 w+a
+  walk 1 s
+  sleep 200
+  walk 16 d
+  walk 49 w
+  tap , 4
+  walk 10 d
+  walk 12 d+w
+  walk 7 s+a
+  tap , 2
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down d
+  sleep 550
+  tap space 2
+  sleep 2500
+  up d
+  tap space
+  tap , 4
+  sleep 1000
+  walk 17 w
+  walk 10 d
+  walk 8 w+d
+  walk 8 w
+  walk 7 s+a
+  tap , 2
+end

@@ -1,0 +1,30 @@
+# gtq-brown: ported from Natro Macro paths/gtq-brown.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+if walk
+  ramp
+  walk 44.75 s+a
+  walk 42.5 a
+  walk 8.5 s
+  walk 22.5 a
+  tap , 2
+  walk 40 w
+  walk 1.2 s
+  walk 15 d
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down w
+  down a
+  sleep 1500
+  tap space 2
+  sleep 8000
+  up w
+  up a
+  walk 20 d
+  walk 8 a
+  walk 3 d+s
+  walk 2 s
+end

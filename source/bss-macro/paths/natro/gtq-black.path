@@ -1,0 +1,7 @@
+# gtq-black: ported from Natro Macro paths/gtq-black.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+ramp
+walk 10 s
+walk 13.5 d
+walk 6 w
+walk 6 s

@@ -1,0 +1,102 @@
+# gtc-snowmachine: ported from Natro Macro paths/gtc-snowmachine.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+if walk
+  switch slot
+    case 2
+      ramp
+      walk 41 s+a
+      walk 48 a
+      walk 10 w
+      walk 1 d
+      walk 6 s
+    case 3
+      walk 36 s+a
+      walk 22 a
+      walk 10 w
+      walk 1 d
+      walk 6 s
+    case 4
+      walk 9 a
+      walk 23 s
+      walk 30 a
+      walk 10 w
+      walk 1 d
+      walk 6 s
+    case 5
+      walk 23 s
+      walk 30 a
+      walk 10 w
+      walk 1 d
+      walk 6 s
+    case 6
+      walk 8 d
+      walk 23 s
+      walk 30 a
+      walk 10 w
+      walk 1 d
+      walk 6 s
+    default
+      ramp
+      walk 41 a+s
+      walk 48 a
+      walk 10 w
+      walk 1 d
+      walk 6 s
+  end
+  sleep 800
+  down space
+  down a
+  sleep 250
+  up space
+  held 17
+  up a
+  sleep 800
+  down space
+  down a
+  sleep 250
+  up space
+  held 40
+  up a
+  walk 8 w
+  sleep 250
+  down space
+  down a
+  sleep 150
+  up space
+  held 15
+  up a
+  walk 16.5 s
+  tap , 4
+  down w
+  sleep 150
+  down space
+  sleep 300
+  up space
+  sleep 300
+  down space
+  sleep 500
+  up space
+  sleep 500
+  held 9
+  up w
+  tap , 2
+  walk 3 w
+else
+  ramp
+  cannon
+  tap , 2
+  down e
+  sleep 100
+  up e
+  down w
+  sleep 1250
+  tap space 2
+  sleep 2200
+  down d
+  sleep 2650
+  tap space
+  up w
+  up d
+  tap , 4
+  sleep 1500
+end

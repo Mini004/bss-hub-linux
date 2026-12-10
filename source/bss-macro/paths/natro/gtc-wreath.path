@@ -1,0 +1,13 @@
+# gtc-wreath: ported from Natro Macro paths/gtc-wreath.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+ramp
+down space
+down d
+sleep 100
+up space
+held 2
+down w
+held 1.8
+up w
+walk 19 d
+walk 2.5 s+a

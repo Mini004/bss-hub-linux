@@ -1,0 +1,12 @@
+# wf-dandelion: ported from Natro Macro paths/wf-dandelion.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: [2024-01-15/rpertusio] Avoid using corner (Hive 1 and ramp) where character gets stuck after 2024-01-12 BSS update
+# credit: [2024-01-15/rpertusio] Aligns with default SpawnLocation, saves walking if player chose Hive 3
+# credit: [2024-02-08/misc] Modified to improve compatibility with variable return path start locations, e.g. planter
+tap . 2
+walk 13.5 w
+walk 42 d
+walk 28 w
+walk 1.5 s
+walk 35 d
+walk 2.7 s

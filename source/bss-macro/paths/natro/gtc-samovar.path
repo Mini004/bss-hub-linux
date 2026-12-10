@@ -1,0 +1,77 @@
+# gtc-samovar: ported from Natro Macro paths/gtc-samovar.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 45 w
+  tap . 2
+  walk 58.5 w
+  walk 18 d
+  down w
+  sleep 200
+  down space
+  sleep 100
+  up space
+  sleep 800
+  up w
+  tap , 2
+  walk 63 w
+  tap . 2
+  walk 45 w
+  tap , 2
+  walk 27 w
+  down space
+  sleep 100
+  up space
+  walk 3 w
+  walk 10 w+d
+  walk 8 w+a
+  down space
+  sleep 100
+  up space
+  walk 3.5 w+a
+  tap .
+  walk 3 w
+  down space
+  sleep 100
+  up space
+  walk 6 w
+else
+  ramp
+  cannon
+  tap , 2
+  down e
+  sleep 100
+  up e
+  down w
+  sleep 2000
+  tap space 2
+  sleep 2800
+  down a
+  sleep 900
+  up a
+  sleep 1000
+  up w
+  sleep 650
+  tap space
+  sleep 1000
+  tap , 2
+  walk 36 w
+  down space
+  sleep 100
+  up space
+  walk 3 w
+  walk 10 w+d
+  walk 8 w+a
+  down space
+  sleep 100
+  up space
+  walk 3.5 w+a
+  tap .
+  walk 3 w
+  down space
+  sleep 100
+  up space
+  walk 6 w
+end

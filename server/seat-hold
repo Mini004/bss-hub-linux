@@ -1,0 +1,12 @@
+#!/bin/sh
+# Keep one virtual keyboard and pointer on this alt's seat for as long as its sway runs.
+# Installed at /usr/local/lib/bss/seat-hold and started from the alt's sway config (exec).
+#
+# Why: a Wayland client binds the seat's keyboard when it starts. Cordial never binds again, so
+# when the LAST keyboard on the seat goes away (which happens every time a bssctl command exits and
+# no VNC viewer is connected) its keys are dead until the client is restarted. Its log says
+# "keyboard leave; keys are gated until the next enter", and the enter never comes. Found 2026-11-13.
+while [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; do
+  /usr/local/bin/bssctl seat-hold
+  sleep 2
+done

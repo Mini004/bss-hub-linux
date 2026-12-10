@@ -1,0 +1,32 @@
+# gtf-mountaintop: ported from Natro Macro paths/gtf-mountaintop.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230630 noobyguy -added corneralign and tweaked slightly
+# credit: path 250927 dully176 - removed glider at end of cannon
+if cannon
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  sleep 2800
+  walk 6 w
+  walk 1 d
+else
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31 w
+  walk 7.8 a
+  walk 10 s
+  walk 5 d
+  walk 1.5 w
+  walk 60 a
+  walk 3.75 d
+  walk 85 w
+  walk 45 d
+  walk 50 s
+  walk 60 d
+  walk 15.75 w+a
+  walk 13.5 w
+  tap . 4
+end

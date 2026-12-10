@@ -1,0 +1,14 @@
+[package]
+name = "bssctl"
+description = "Command-line control of one alt's session: capture, input, HUD reads, experiment 6 benchmark"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+bss-wl = { path = "../wl" }
+bss-vision = { path = "../vision" }
+bss-path = { path = "../path" }

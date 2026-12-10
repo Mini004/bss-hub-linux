@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# cordial-arrive [hop] (installed /usr/local/lib/bss/cordial-arrive), run as an alt's own user by
+# cordial-join and cordial-hop: (re)start unit `arrive`, which keeps the pointer moving while Bee Swarm
+# loads (`nav wait`; Cordial's Bee Swarm sits on its "Loading" for good without it, HANDOFF trap 3, and
+# Revo does not move it then). If Bee Swarm still does not load, it closes the game: Revo waits on that
+# "Loading" for good (its watchdog only logs; alt 2 sat there 3 h, EXPERIMENTS 12-05), but with its
+# window gone it hops on to another server. `hop`: an in-place hop (nav wait lets the old picture go first).
+set -euo pipefail
+systemctl --user stop arrive.service 2>/dev/null || true
+systemd-run --quiet --user --unit=arrive --collect -p RuntimeMaxSec=180 \
+  --description="Bee Swarm load wait for $USER" --setenv=WAYLAND_DISPLAY=wayland-1 /bin/sh -c \
+  '/usr/local/bin/bssctl nav wait "$@" && exit
+   echo "Bee Swarm did not load: closing the game for Revo to hop on"
+   systemctl --user stop sober-window.service game.service
+   /usr/bin/flatpak kill io.github.luohoa97.Cordial' sh "$@"

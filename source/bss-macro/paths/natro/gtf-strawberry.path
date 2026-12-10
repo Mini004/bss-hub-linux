@@ -1,0 +1,29 @@
+# gtf-strawberry: ported from Natro Macro paths/gtf-strawberry.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230630 noobyguy adjusted line 7
+if cannon
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down d
+  down s
+  sleep 700
+  tap space 2
+  sleep 1700
+  up d
+  up s
+  tap space
+  tap . 2
+  sleep 2000
+else
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31 w
+  walk 7 w+a
+  walk 33.25 a
+  walk 6.75 w+a
+  tap , 2
+end

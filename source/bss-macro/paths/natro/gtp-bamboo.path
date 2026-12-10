@@ -1,0 +1,39 @@
+# gtp-bamboo: ported from Natro Macro paths/gtp-bamboo.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230729 noobyguy
+# credit: edit by Lorddrak
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 23.5 w
+  walk 31.5 w+d
+  walk 10 d
+  tap . 2
+  walk 30 w
+  walk 15 a
+  walk 3 w
+  walk 1 d
+  walk 3 s
+else
+  ramp
+  cannon
+  tap , 2
+  down e
+  sleep 100
+  up e
+  down w
+  sleep 800
+  tap space 2
+  sleep 3000
+  up w
+  down a
+  sleep 1000
+  tap space
+  up a
+  sleep 1000
+  walk 25 a
+  walk 30 w
+  walk 1 d
+  walk 3 s
+end

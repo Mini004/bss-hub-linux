@@ -1,0 +1,67 @@
+#!/bin/sh
+flatpak_data=data
+# Revo's host commands (installed /usr/local/lib/bss/revo-shim). Revo (closed source, knows only
+# Sober) runs them with flatpak-spawn --host, and Flatpak's session helper looks the command up in
+# its own PATH (the user manager's), not the PATH Revo passes. So an alt whose Revo drives Cordial
+# gets /usr/local/lib/bss/revo-bin (links named flatpak, xdg-open, pgrep, pkill to this file) first
+# in its user manager's PATH (~/.config/environment.d/995-bss-revo.conf: after Ubuntu's 99-environment.conf), plus /etc/bss/revo-cordial-N.
+# For that alt it makes its Cordial look like Sober to Revo (EXPERIMENTS 12-04); anyone else gets the
+# real command. Every call is logged to /run/user/UID/bss-revo-shim.log (link codes cut).
+n=$(basename "$0")
+real() { PATH=/var/lib/flatpak/exports/bin:/usr/local/bin:/usr/bin:/bin exec "$n" "$@"; }
+printf '%s %s %.300s\n' "$(date +%T)" "$n" "$*" | sed -E 's/(code|Code)=[^& ]*/\1=X/g' \
+  >> "/run/user/$(id -u)/bss-revo-shim.log" 2>/dev/null
+alt=$(id -un | sed -n 's/^bss\([0-9][0-9]*\)$/\1/p')
+if [ -z "$alt" ] || [ ! -e "/etc/bss/revo-cordial-$alt" ]; then real "$@"; fi
+# Hops in place (EXPERIMENTS 12-05): Revo's hop is `flatpak kill` + `flatpak run … link`. While a
+# Cordial game with its devctl socket runs, the kill only leaves this marker (and `flatpak ps` hides
+# Cordial, so Revo sees it closed), and the run hands the link to the running game (cordial-hop).
+# Anything else, or a hop that does not reach the new server, is the full restart (cordial-join).
+hop=/run/user/$(id -u)/bss-revo-hop
+devctl=$(getent passwd "$(id -u)" | cut -d: -f6)/.var/app/io.github.luohoa97.Cordial/$flatpak_data/cordial/profiles/default/devctl.sock
+pending() { [ -n "$(find "$hop" -newermt '-30 seconds' 2>/dev/null)" ]; }
+case "$n:${1:-}" in
+  flatpak:ps)
+    if pending; then /usr/bin/flatpak "$@" | sed '/io\.github\.luohoa97\.Cordial/d'; exit; fi
+    /usr/bin/flatpak "$@" | sed 's/io\.github\.luohoa97\.Cordial/org.vinegarhq.Sober/g'
+    exit ;;
+  flatpak:kill)
+    if [ "${2:-}" = org.vinegarhq.Sober ]; then
+      d=$(systemctl --user show-environment | sed -n 's/^DISPLAY=//p')
+      if systemctl --user -q is-active game.service && [ -S "$devctl" ]; then
+        # Revo attaches to a Sober window it still sees instead of launching: hide it until the hop
+        for w in $(DISPLAY=$d xdotool search --classname '^sober$' 2>/dev/null); do
+          DISPLAY=$d xdotool set_window --classname cordial-hop --class Cordial-hop "$w"
+        done
+        touch "$hop"; exit 0
+      fi
+      rm -f "$hop"
+      /usr/bin/flatpak kill io.github.luohoa97.Cordial
+      # Revo looks for the game window as soon as this returns and bound the dying one ("lost_identity",
+      # capture failed on every hop, EXPERIMENTS 12-04): wait (at most 10 s) until it is gone.
+      # DISPLAY ($d) from the user manager: the one Revo passes may be its sandbox's
+      i=0
+      while [ $i -lt 20 ] && { /usr/bin/flatpak ps --columns=application | grep -qx io.github.luohoa97.Cordial \
+          || DISPLAY=$d xdotool search --classname '^(sober|cordial)$' >/dev/null 2>&1; }; do
+        sleep 0.5; i=$((i+1))
+      done
+      exit 0
+    fi ;;
+  # Revo's Vic Hop joins a server with `flatpak run org.vinegarhq.Sober roblox://placeId=…&gameInstanceId=…`
+  # (Cordial accepts that link); without this it started the real Sober, which its lock refused
+  flatpak:run)
+    sober='' link=''
+    for a in "$@"; do
+      case "$a" in org.vinegarhq.Sober|org.vinegarhq.Sober//*) sober=1 ;; roblox*) link=$a ;; esac
+    done
+    if [ -n "$sober" ]; then
+      if pending; then
+        rm -f "$hop"
+        case "$link" in *gameInstanceId=*|*linkCode=*) /usr/local/lib/bss/cordial-hop "$link" && exit 0 ;; esac
+      fi
+      exec /usr/local/lib/bss/cordial-join "${link:-roblox://experiences/start?placeId=1537690962}"
+    fi ;;
+  xdg-open:roblox*)
+    exec /usr/local/lib/bss/cordial-join "$1" ;;
+esac
+real "$@"

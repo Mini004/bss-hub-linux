@@ -1,0 +1,8 @@
+# gtf-sunflower: ported from Natro Macro paths/gtf-sunflower.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230212 zaappiix
+ramp
+walk 9 s
+walk 6.75 s+d
+tap . 2
+walk 29 d

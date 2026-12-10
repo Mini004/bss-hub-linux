@@ -1,0 +1,30 @@
+# gtf-clover: ported from Natro Macro paths/gtf-clover.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230212 zaappiix
+# credit: path 230630 noobyguy - changed line 6, 7, 8
+# credit: path 250927 dully176 - calibrated cannon path
+# credit: edited by Lorddrak
+if cannon
+  ramp
+  cannon
+  tap ,
+  down e
+  down w
+  sleep 100
+  up e
+  sleep 1100
+  tap space 2
+  up w
+  sleep 3767
+  tap space
+  tap .
+  sleep 1500
+else
+  ramp
+  walk 44.75 s+a
+  walk 52.5 a
+  walk 2.8 s+d
+  walk 7.7 s
+  walk 20.5 a
+  walk 5.5 w
+end

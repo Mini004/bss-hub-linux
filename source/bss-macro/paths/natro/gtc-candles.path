@@ -1,0 +1,39 @@
+# gtc-candles: ported from Natro Macro paths/gtc-candles.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+ramp
+down space
+down d
+sleep 100
+up space
+held 2
+down w
+held 1.8
+up w
+held 30
+down space
+sleep 300
+up space
+down w
+held 4
+up w
+held 3
+up d
+tap . 2
+sleep 200
+down space
+sleep 100
+up space
+walk 3 w
+sleep 1000
+down space
+down d
+sleep 100
+up space
+sleep 300
+tap space
+up d
+sleep 1000
+walk 4 d
+walk 14 w
+walk 8 d
+walk 5 a

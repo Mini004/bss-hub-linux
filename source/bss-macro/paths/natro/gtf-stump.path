@@ -1,0 +1,40 @@
+# gtf-stump: ported from Natro Macro paths/gtf-stump.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230630 noobyguy
+if cannon
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  down a
+  sleep 1850
+  tap space 2
+  sleep 2750
+  up a
+  tap , 2
+  down w
+  down a
+  sleep 900
+  up a
+  sleep 1650
+  up w
+  tap space
+  sleep 1000
+else
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 30 w
+  walk 20 w+d
+  tap . 2
+  walk 43.5 w
+  walk 18 d
+  walk 6 w
+  tap , 2
+  walk 43 w
+  walk 30 w+d
+  walk 24 d
+  walk 10 s
+  tap . 2
+end

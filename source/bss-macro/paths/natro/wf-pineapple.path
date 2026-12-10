@@ -1,0 +1,54 @@
+# wf-pineapple: ported from Natro Macro paths/wf-pineapple.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: added walk path if <12 bees, misc 17/11/23
+# credit: [2024-01-15/rpertusio] Avoid using corner (Hive 1 and ramp) where character gets stuck after 2024-01-12 BSS update
+# credit: [2024-01-15/rpertusio] Aligns with default SpawnLocation, saves walking if player chose Hive 3
+# Walking returns use Natro's existing <12-bee walking branch at every bee count.
+# Its other branch presses E to open a glider in midair, which our prompt-only E rule forbids.
+walk 18 w
+walk 31.5 d
+walk 4 a
+walk 10 s
+walk 4 d
+tap , 4
+walk 60 w
+walk 5.5 s
+walk 10 d
+if walk or bees<12
+  walk 12 w
+  walk 8 d
+  tap . 2
+  down w
+  down space
+  sleep 200
+  up space
+  up w
+  walk 30 w
+  walk 3 s
+  tap , 2
+  walk 30 w
+  walk 4.5 s
+  walk 40.5 d
+  walk 40.5 w
+  walk 34.5 d
+  walk 27 w
+else
+  down space
+  sleep 50
+  up space
+  walk 4 d
+  sleep 1100
+  down e
+  sleep 100
+  up e
+  sleep 3000
+  walk 34 w
+end
+switch slot
+  case 3
+    walk 2.7 s
+  default
+    walk 1.5 s
+    walk 35 d
+    walk 2.7 s
+end

@@ -1,0 +1,17 @@
+# gtc-gummybeacon: ported from Natro Macro paths/gtc-gummybeacon.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+ramp
+cannon
+down e
+sleep 100
+up e
+down a
+down w
+sleep 1070
+tap space 2
+sleep 2200
+up a
+sleep 2200
+tap space
+up w
+sleep 1200

@@ -1,0 +1,12 @@
+#!/bin/sh
+# sober-window (installed /usr/local/lib/bss/sober-window), run as the alt's user next to its game
+# (unit "sober-window"): give Cordial's X11 game window (CORDIAL_X11=1, WM_CLASS cordial/Cordial)
+# Sober's WM_CLASS, sober / org.vinegarhq.Sober, the only window Revo binds. Any X11 client may set
+# another window's WM_CLASS. Ends when the alt's game unit ends.
+sleep 3
+while systemctl --user -q is-active game.service; do
+  for w in $(xdotool search --classname '^cordial$' 2>/dev/null); do
+    xdotool set_window --classname sober --class org.vinegarhq.Sober "$w"
+  done
+  sleep 2
+done

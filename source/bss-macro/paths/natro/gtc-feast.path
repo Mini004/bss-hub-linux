@@ -1,0 +1,45 @@
+# gtc-feast: ported from Natro Macro paths/gtc-feast.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31.5 w
+  walk 9 a
+  walk 9 s
+  walk 58.5 a
+  walk 49.5 w
+  walk 3.375 a
+  walk 36 w
+  walk 60 d
+  walk 60 s
+  walk 9 a
+  walk 3.5 w+d
+  walk 8.5 w
+else
+  ramp
+  cannon
+  tap , 4
+  sleep 100
+  down e
+  sleep 100
+  up e
+  down w
+  sleep 760
+  tap space 2
+  sleep 2100
+  down a
+  sleep 100
+  tap space
+  up w
+  up a
+  walk 10 a
+  walk 6 w
+  walk 2.2 d
+  walk 2 w
+end
+down space
+sleep 100
+up space
+walk 5 w
+sleep 1000

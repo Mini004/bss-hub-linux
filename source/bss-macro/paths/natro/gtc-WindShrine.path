@@ -1,0 +1,74 @@
+# gtc-WindShrine: ported from Natro Macro paths/gtc-WindShrine.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: pepper
+# credit: edited by b1ue_guy
+ramp
+down space
+down d
+sleep 100
+up space
+held 2
+down w
+held 1.8
+up w
+held 30
+up d
+down space
+sleep 300
+up space
+walk 4 d
+walk 5 w
+walk 3 d
+down space
+sleep 300
+up space
+walk 6 w
+walk 2 a+w
+walk 8 w
+down w
+down d
+held 11
+down space
+up d
+sleep 200
+up space
+sleep 1100
+down space
+sleep 200
+up space
+held 18
+down space
+sleep 200
+up space
+sleep 200
+walk 21 w+d
+down space
+sleep 300
+up space
+walk 3 w
+walk 19.5 d
+down space
+sleep 300
+up space
+walk 3 d
+tap . 2
+sleep 200
+walk 13 w+d
+walk 10 d
+down shift
+sleep 50
+up shift
+down space
+sleep 2000
+up space
+down shift
+up shift
+sleep 1000
+down space
+sleep 120
+down d
+sleep 130
+up space
+up d
+walk 13 d
+sleep 750

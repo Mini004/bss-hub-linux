@@ -1,0 +1,31 @@
+# gtp-mountaintop: ported from Natro Macro paths/gtp-mountaintop.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230729 noobyguy
+if walk
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31 w
+  walk 7.8 a
+  walk 10 s
+  walk 5 d
+  walk 1.5 w
+  walk 60 a
+  walk 3.75 d
+  walk 85 w
+  walk 45 d
+  walk 50 s
+  walk 60 d
+  walk 5 a
+  walk 7 w
+  walk 9 w+a
+  walk 16.5 w
+  tap . 4
+else
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  sleep 2750
+end

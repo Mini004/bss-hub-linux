@@ -1,0 +1,43 @@
+# gtp-pineapple: ported from Natro Macro paths/gtp-pineapple.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230212 zaappiix
+# credit: path 230729 noobyguy: If (HiveBees < 25) && (MoveMethod = "cannon") & walk path
+# credit: path ferox7274: cannon path
+if bees>=25 and cannon
+  ramp
+  cannon
+  down e
+  sleep 100
+  up e
+  sleep 500
+  tap . 4
+  down d
+  sleep 1000
+  tap space
+  sleep 500
+  tap space
+  sleep 2900
+  up d
+  down w
+  down a
+  sleep 1600
+  tap space
+  sleep 1000
+  walk 14 w+a
+  walk 10 w
+  walk 7 s+d
+else
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 30 w
+  walk 20 w+d
+  tap . 2
+  walk 43.5 w
+  walk 18 d
+  walk 6 w
+  tap , 2
+  walk 66 w
+  walk 19 w+a
+  walk 7 s+d
+end

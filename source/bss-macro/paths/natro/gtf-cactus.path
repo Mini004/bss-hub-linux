@@ -1,0 +1,33 @@
+# gtf-cactus: ported from Natro Macro paths/gtf-cactus.ahk (GPL-3.0, Natro Team).
+# Converted by natro2path.py; untested in game on the Linux client.
+# credit: path 230630 noobyguy
+# credit: path 250927 dully176 - calibrated cannon path
+if cannon
+  ramp
+  cannon
+  tap . 3
+  down e
+  down w
+  sleep 100
+  up e
+  sleep 967
+  tap space 2
+  up w
+  sleep 2600
+  tap space
+  sleep 1500
+  tap , 3
+else
+  ramp
+  walk 67.5 s+a
+  tap . 4
+  walk 31 w
+  walk 7.8 a
+  walk 10 s
+  walk 5 d
+  walk 1.5 w
+  walk 60 a
+  walk 49.5 w
+  tap . 4
+  walk 13.5 a
+end
