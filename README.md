@@ -108,6 +108,13 @@ Follow the [beginner guide](https://mini004.github.io/bss-hub-linux/guide.html) 
 
 A server without a desktop and a rented VPS without a graphics card are untested.
 
+### From work, school or your phone
+
+Want the hub at work or at school? [Tailscale](https://tailscale.com) opens it on your own phone or
+laptop over a private network, with no open ports. Steps: [guide section 11](GUIDE.md#11-use-the-hub-away-from-home-tailscale)
+or the [beginner guide](https://mini004.github.io/bss-hub-linux/guide.html#away). Never use
+`tailscale funnel` for the hub: it has no password.
+
 ## Using the hub
 
 1. Click **+ Add Cordial account** once per Roblox account. Each gets its own Linux user

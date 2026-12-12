@@ -663,3 +663,71 @@ The Windows Vic Hop kit is in a separate repo.
 **Do I need Sober?** No. The installer builds Cordial and creates Cordial
 accounts. The compatibility helpers let Revo recognize and drive Cordial.
 Each Linux user keeps one game instance.
+
+## 11. Use the hub away from home (Tailscale)
+
+Want to check your accounts at work, at school or on your phone? Tailscale
+links your own devices in a private network. Only devices signed in to your
+Tailscale account can open the hub. Nothing is opened to the internet and your
+router stays as it is.
+
+Follow your school's or work's rules first. Some networks and school computers
+block VPN apps. A phone on mobile data works too.
+
+1. **Make a Tailscale account.** Sign up at <https://tailscale.com> (the free
+   Personal plan is enough) with Google, Microsoft, GitHub or Apple. Use this
+   one account on every device.
+
+   **How to check it worked**
+
+   You see the Tailscale admin console in your browser.
+
+2. **Install Tailscale on the Linux PC.** In a terminal on the hub's PC:
+
+   ```bash
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up
+   ```
+
+   Open the link that `tailscale up` prints and sign in with your account.
+
+   **How to check it worked**
+
+   `tailscale status` lists this PC.
+
+3. **Share the hub on your Tailscale network.**
+
+   ```bash
+   sudo tailscale serve --bg 8090
+   ```
+
+   If it asks you to turn on HTTPS for your network, open the link it prints,
+   allow it, then run the command again. It prints the hub's new address (it
+   starts with `https://` and ends with your Tailscale network name). Copy it.
+   The setting stays after a reboot.
+
+   **How to check it worked**
+
+   `tailscale serve status` shows `(tailnet only)` and
+   `proxy http://127.0.0.1:8090`.
+
+4. **Install Tailscale on your phone or other computer.** Get the Tailscale
+   app from the App Store or Google Play, or from
+   <https://tailscale.com/download>. Sign in with the same account.
+
+   **How to check it worked**
+
+   The app shows your Linux PC as connected.
+
+5. **Open the hub.** On that device, open the address from step 3. The cards,
+   **Screen** and every button work as they do at home.
+
+   **How to check it worked**
+
+   You see **BSS Hub** and your account cards.
+
+**Keep it private.** Never use `tailscale funnel` for the hub. Funnel puts the
+page on the public internet, and the hub has no password: anyone with the
+address could open your accounts' screens and server links. Share the PC only
+with Tailscale users you trust with your accounts. To stop sharing the hub,
+run `sudo tailscale serve reset`.

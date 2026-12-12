@@ -334,6 +334,38 @@
     <p>Open each macro from its card. Click <strong>Start</strong> in each macro to resume farming.</p>
   </section>
 
+  <section aria-labelledby="away">
+    <h2 id="away">Use it at work or school</h2>
+    <p>Want to check your accounts at work, at school or on your phone? Tailscale links your own devices in a private network. Only your devices can open the hub. Nothing is opened to the internet.</p>
+    <p>Follow your school's or work's rules first. Some networks block VPN apps. A phone on mobile data works too.</p>
+    <ol class="steps" role="list">
+      <li>
+        <h3><span class="step-number">1</span> Make a Tailscale account</h3>
+        <p>Sign up at <a class="url" href="https://tailscale.com">tailscale.com</a>. The free plan is enough. Use this one account on every device.</p>
+      </li>
+      <li>
+        <h3><span class="step-number">2</span> Install Tailscale on the Linux laptop</h3>
+        <p>In Terminal on the hub's laptop:</p>
+        <div class="command"><pre tabindex="0"><code>curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p>Open the link it prints and sign in.</p>
+        <p class="check"><strong>You should see:</strong> this laptop in the Tailscale app's list of devices.</p>
+      </li>
+      <li>
+        <h3><span class="step-number">3</span> Share the hub</h3>
+        <div class="command"><pre tabindex="0"><code>sudo tailscale serve --bg 8090</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p>If it asks to turn on HTTPS, open its link, allow it, then run the command again.</p>
+        <p class="check"><strong>You should see:</strong> the hub's new <strong>https://</strong> address and <strong>(tailnet only)</strong>. Copy the address. It stays after a restart.</p>
+      </li>
+      <li>
+        <h3><span class="step-number">4</span> Open it on your phone or other computer</h3>
+        <p>Install the Tailscale app from the App Store, Google Play or <a class="url" href="https://tailscale.com/download">tailscale.com/download</a>. Sign in with the same account. Open the address from step 3.</p>
+        <p class="check"><strong>You should see:</strong> <strong>BSS Hub</strong> and your account cards. <strong>Screen</strong> works too.</p>
+      </li>
+    </ol>
+    <p><strong>Keep it private.</strong> Never use <code>tailscale funnel</code> for the hub. Funnel puts it on the public internet, and the hub has no password. To stop sharing, run <code>sudo tailscale serve reset</code>.</p>
+  </section>
+
   <section aria-labelledby="disconnects">
     <h2 id="disconnects">If it disconnects</h2>
     <p>A running macro can spot a disconnect and open the private server link in its own settings.</p>
