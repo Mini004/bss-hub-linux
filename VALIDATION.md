@@ -1,5 +1,17 @@
 # Validation
 
+## Memory limit, 2026-12-12: 1.5 GB per account on Ubuntu 26.04
+
+The same server has a 16 GB swap file on an SSD. One signed-in Aurex account
+ran with the whole account held to 1.5 GB (`MemoryHigh=1500M` on its
+`app.slice`). Without the limit it had reached 2.5 GB, mostly while joining.
+With the limit, a rejoin stayed at 1.5 GB and about 140 MB went to swap.
+While walking, the game drew 29 to 30 new frames per second, the same as
+without the limit (its cap is 30). No frame stayed frozen longer than 0.1 s.
+The kernel counted under 0.1 s of memory stalls in 15 minutes. Not tested: a
+Revolution Macro account under the limit (Revo alone uses about 0.45 GB),
+farming for hours, and a PC with less swap.
+
 ## Real install, 2026-12-12: v0.5.0 on Ubuntu 26.04
 
 A home server with a GTX 960 and NVIDIA driver 580 completed installation in

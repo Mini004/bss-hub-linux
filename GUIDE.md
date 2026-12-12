@@ -29,9 +29,11 @@ Use this reference for Debian, NVIDIA and troubleshooting.
 
 2. **Check the PC before installing.** Use 64-bit Debian 12 or 13, Ubuntu
    24.04 or 26.04, or Linux Mint 22, with a working desktop and
-   graphics driver. Allow about **2.5 GB RAM per account**, plus system and
-   build space. The macro can use additional RAM (Aurex is limited to
-   **1.2 GB** here). Allow at least **25 GB of free disk space** for sources, Flatpak
+   graphics driver. Allow about **1.5 GB RAM per account**, macro included,
+   plus system and build space. Each account is held to 1.5 GB and the rest
+   goes to swap, so keep at least **2 GB of swap** (most installs have a swap
+   file; `swapon --show` lists it). Without swap, allow about 2.5 GB per
+   account. Allow at least **25 GB of free disk space** for sources, Flatpak
    SDKs and builds. Installation may take a while because it builds software
    on your PC.
 
@@ -373,8 +375,8 @@ Use this reference for Debian, NVIDIA and troubleshooting.
 
 1. **Add accounts one at a time.** Repeat section 5 for each Roblox account.
    The bundle has six slots, `bss1` through `bss6`. Each one has its own
-   Roblox sign-in and macro settings. Budget about **2.5 GB RAM per account**
-   and allow for the system, builds and any extra macro memory. The add-account
+   Roblox sign-in and macro settings. Budget about **1.5 GB RAM per account**
+   (2.5 GB without swap) and allow for the system and builds. The add-account
    check requires at least **2.2 GB of available RAM** at the time you click.
 
    **How to check it worked**

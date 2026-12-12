@@ -99,6 +99,11 @@ chown -R "$U:$U" "$H/.config"
 
 for _ in $(seq 1 30); do systemctl --user -M "$U@" is-system-running >/dev/null 2>&1 && break; sleep 0.5; done
 systemctl --user -M "$U@" daemon-reload
+# RAM above 1.5 GB for the whole account (game, macro, screen) goes to swap; MemoryHigh never kills.
+# Without swap it would only stall the game, so then the account stays unlimited. Same in install.sh.
+if awk '/^SwapTotal:/ {exit !($2 >= 2000000)}' /proc/meminfo; then
+  systemctl --user -M "$U@" set-property app.slice MemoryHigh=1500M
+fi
 systemctl --user -M "$U@" enable bss-sway.service >/dev/null 2>&1
 systemctl --user -M "$U@" restart bss-sway.service
 web_up() { for _ in $(seq 1 20); do ss -ltn | grep -q "127.0.0.1:$WEB " && return; sleep 0.5; done; return 1; }

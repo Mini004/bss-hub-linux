@@ -153,6 +153,13 @@ record_added
 visudo -cf "$B/system/sudoers"
 install -m 440 "$B/system/sudoers" /etc/sudoers.d/bsshub
 install -m 644 "$B/system/bss-hub.service" "$B/system/aurex-keep.service" /etc/systemd/system/
+# Accounts made before v0.5.1 get the 1.5 GB limit that instance-new.sh gives new ones (needs 2 GB swap).
+if awk '/^SwapTotal:/ {exit !($2 >= 2000000)}' /proc/meminfo; then
+  for mark in "$STATE"/accounts/bss[1-6]; do
+    [ -e "$mark" ] || continue
+    systemctl --user -M "${mark##*/}@" set-property app.slice MemoryHigh=1500M || true
+  done
+fi
 systemctl daemon-reload
 systemctl enable bss-hub.service aurex-keep.service
 systemctl restart bss-hub.service aurex-keep.service
