@@ -5,6 +5,8 @@ exec 9>/run/lock/bss-account-new.lock
 flock -n 9 || { echo 'Another account is being added' >&2; exit 1; }
 avail=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)
 [ "$avail" -ge 2252800 ] || { echo 'Need at least 2.2 GB available RAM for another account' >&2; exit 1; }
+macro=$(/usr/local/lib/bss/macro-pick get)
+[ -n "$macro" ] || { echo 'Pick Aurex or Revolution Macro at the top of the page first' >&2; exit 1; }
 n=0
 # From 1: a fresh install (the Hyper-V tester VM) starts empty; on this PC bss1-bss3 exist already.
 for candidate in 1 2 3 4 5 6; do
@@ -13,9 +15,12 @@ done
 [ "$n" != 0 ] || { echo 'All six account slots already exist' >&2; exit 1; }
 /usr/local/lib/bss/instance-new.sh "$n" >/dev/null
 printf 'cordial\n' > "/etc/bss/runtime-$n"
-# Revolution Macro, when its bundle is on this machine (the user's choice for every alt, 2026-12-04).
-# Before the first game start: it may restart this alt's sway. stdout stays the hub's JSON.
-if [ -r /var/lib/bss/RevolutionMacro.flatpak ]; then /usr/local/lib/bss/revo-setup "$n" >&2; fi
+# The macro picked on the hub page (macro-pick). Before the first game start: its setup may restart
+# this alt's sway. stdout stays the hub's JSON.
+case "$macro" in
+  aurex) /usr/local/lib/bss/aurex/aurex-setup "$n" >&2 ;;
+  revo) /usr/local/lib/bss/revo-setup "$n" >&2 ;;
+esac
 u=bss$n
 uid=$(id -u "$u")
 acct_home=/home/$u
@@ -40,7 +45,6 @@ install -d -o "$u" -g "$u" "$cap_dir"
 printf '{"DFIntTaskSchedulerTargetFps":30}\n' > "$cap_dir/flags.json"
 chown "$u:$u" "$cap_dir/flags.json"
 chown -R "$u:$u" "$acct_home/${CORDIAL_PROFILES%%/*}"
-systemd-run --quiet --user -M "$u@" --unit=game --collect --setenv=WAYLAND_DISPLAY=wayland-1 \
- "${CORDIAL_ENV[@]}" "${CORDIAL_CMD[@]}"
+/usr/local/lib/bss/bss-ctl join "$n" >&2  # no Roblox here yet: opens Cordial's download window
 touch "/var/lib/bss/debian-revo/accounts/$u.ready"
 printf '{"n":%s,"stage":"login"}\n' "$n"

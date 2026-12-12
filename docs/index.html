@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BSS Hub for Linux: many Bee Swarm accounts on one PC</title>
+<meta name="description" content="Run several Bee Swarm Simulator accounts on one Linux PC, each on its own screen in your browser, played by Aurex or Revolution Macro. Free and open source.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #12110e; --bg2: #1a1915; --panel: #211f1a; --ink: #f1efe8; --muted: #b3afa4; --line: #34312a;
+    --honey: #f0b429; --honey2: #d99100; --ok: #3fbf74; --link: #ffd36b;
+    --radius: 14px; --max: 1080px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #fbf8ef; --bg2: #f3eee0; --panel: #ffffff; --ink: #1d1d1b; --muted: #5d5a52; --line: #e3ddca;
+      --honey: #e0a106; --honey2: #b97900; --ok: #1f8a4c; --link: #8a5a00; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--honey); outline-offset: 3px; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 22px; }
+  .skip { position: absolute; left: -999px; } .skip:focus { left: 12px; top: 12px; background: var(--panel); padding: 8px 12px; z-index: 9; }
+
+  nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 18px; height: 60px; }
+  nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--ink); text-decoration: none; }
+  nav .brand img { width: 30px; height: 30px; }
+  nav ul { display: flex; gap: 18px; list-style: none; margin: 0 0 0 auto; padding: 0; }
+  nav ul a { color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav ul a:hover { color: var(--ink); }
+  @media (max-width: 860px) {
+    nav .wrap { height: auto; min-height: 60px; gap: 12px; flex-wrap: wrap; padding-block: 8px; }
+    nav .brand { margin-right: auto; }
+    nav ul { margin: 0; }
+    nav li:not(.guide-link) { display: none; }
+  }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 10px; font-weight: 650; text-decoration: none; border: 1px solid var(--line); color: var(--ink); background: var(--panel); }
+  .btn.primary { background: linear-gradient(180deg, var(--honey), var(--honey2)); color: #1d1d1b; border-color: transparent; }
+  .btn.patreon { background: #ff424d; color: #1d1d1b; border-color: transparent; padding: 8px 14px; font-size: 14px; }
+  .btn:hover { filter: brightness(1.07); }
+
+  header.hero { padding: 72px 0 56px; text-align: center; background: radial-gradient(ellipse at top, color-mix(in srgb, var(--honey) 16%, transparent), transparent 62%); }
+  .hero img { width: 120px; height: 120px; }
+  .hero h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.1; margin: 18px 0 12px; letter-spacing: -0.02em; }
+  .hero p.lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 680px; margin: 0 auto 28px; }
+  .hero .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .hero .meta { margin-top: 18px; color: var(--muted); font-size: 14px; }
+
+  section { padding: 56px 0; }
+  section.alt { background: var(--bg2); border-block: 1px solid var(--line); }
+  h2 { font-size: clamp(26px, 3.4vw, 34px); margin: 0 0 10px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 30px; max-width: 720px; }
+
+  .highlight { display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; align-items: center; }
+  @media (max-width: 860px) { .highlight { grid-template-columns: 1fr; } }
+  .tag { display: inline-block; font-size: 13px; font-weight: 700; color: #1d1d1b; background: var(--honey); border-radius: 999px; padding: 3px 12px; margin-bottom: 12px; }
+  .checks { list-style: none; padding: 0; margin: 18px 0 0; }
+  .checks li { padding-left: 30px; position: relative; margin: 8px 0; }
+  .checks li::before { content: "✓"; position: absolute; left: 0; top: 0; color: var(--ok); font-weight: 800; }
+
+  /* a drawn copy of the hub page: no real screenshots, so no account names */
+  .mock { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.28); }
+  .mock .bar { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 14px; margin-bottom: 12px; }
+  .mock .chip { font-weight: 500; font-size: 11px; color: var(--muted); background: var(--bg2); border-radius: 999px; padding: 2px 9px; }
+  .mock .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .mock .card { border: 1px solid var(--line); border-radius: 9px; overflow: hidden; font-size: 12px; }
+  .mock .card .t { display: flex; justify-content: space-between; padding: 6px 8px; }
+  .mock .card .t span { color: var(--ok); }
+  .mock .screen { aspect-ratio: 16/9; background: linear-gradient(160deg, #5aa3e0 0%, #9fd0f0 38%, #6dbb53 39%, #4f9a3c 100%); position: relative; }
+  .mock .screen::after { content: ""; position: absolute; left: 44%; top: 46%; width: 14%; aspect-ratio: 1; background: var(--honey); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+  .mock .b { display: flex; gap: 5px; padding: 6px 8px; flex-wrap: wrap; }
+  .mock .b i { font-style: normal; background: var(--bg2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--muted); }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .box h3 { margin: 0 0 6px; font-size: 19px; }
+  .box p { margin: 0; color: var(--muted); }
+  .box .icon { font-size: 26px; line-height: 1; margin-bottom: 10px; }
+  .macro .box { display: flex; flex-direction: column; gap: 10px; }
+  .macro .box ul { margin: 0; padding-left: 20px; color: var(--muted); }
+
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 0; display: grid; gap: 16px; }
+  ol.steps > li { counter-increment: s; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 20px 20px 70px; position: relative; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 20px; top: 18px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #1d1d1b; background: var(--honey); }
+  ol.steps h3 { margin: 0 0 6px; font-size: 18px; }
+  ol.steps p { margin: 0 0 8px; color: var(--muted); }
+  pre { margin: 8px 0 0; background: #0b0a08; color: #f1efe8; border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; overflow-x: auto; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 14px; }
+  tr:last-child td { border-bottom: 0; }
+
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 0 0 10px; }
+  summary { cursor: pointer; font-weight: 650; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+
+  .support { text-align: center; }
+  .support p { color: var(--muted); max-width: 600px; margin: 0 auto 22px; }
+  footer { padding: 30px 0 46px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: space-between; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="logo.svg" alt="">BSS Hub</a>
+    <ul>
+      <li><a href="#revo-cordial">Revo on Cordial</a></li>
+      <li><a href="#macros">Macros</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#install">Install</a></li>
+      <li class="guide-link"><a href="guide.html">Guide</a></li>
+      <li><a href="#faq">FAQ</a></li>
+      <li><a href="https://github.com/Mini004/bss-hub-linux">GitHub</a></li>
+    </ul>
+    <a class="btn patreon" href="https://www.patreon.com/ATaddyjourney">Support on Patreon</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <img src="logo.svg" alt="BSS Hub logo">
+    <h1>BSS Hub for Linux</h1>
+    <p class="lead">Run several Bee Swarm Simulator accounts on one Linux PC. Every account gets its own
+      screen in your browser, played by <strong>Aurex</strong> or <strong>Revolution Macro</strong>.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/Mini004/bss-hub-linux/releases/latest/download/bss-hub-linux.tar.gz">⬇ Download the latest release</a>
+      <a class="btn" href="guide.html">Step-by-step guide</a>
+    </div>
+    <p class="meta">Free and open source (GPL-3.0) · Debian 12/13 · Ubuntu 24.04/26.04 · Linux Mint 22 ·
+      <a href="https://github.com/Mini004/bss-hub-linux/releases">all releases</a></p>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<section id="revo-cordial">
+  <div class="wrap highlight">
+    <div>
+      <span class="tag">Only here</span>
+      <h2>Revolution Macro on Cordial, on every account</h2>
+      <p class="sub">Revolution Macro does not officially support Cordial yet. BSS Hub builds its own Cordial
+        and a small bridge that lets Revo drive it, so each of your accounts runs its own Cordial with its
+        own Revo, at the same time.</p>
+      <ul class="checks">
+        <li><strong>Our own Cordial build</strong>: Cordial v0.34.2 compiled on your PC with our private-server join fix.</li>
+        <li><strong>Each account is its own Linux user</strong> with its own desktop, so clients never fight over one mouse.</li>
+        <li><strong>Revo's Vic Hop relay</strong> works with the free version of Revo; no Revo sign-in needed.</li>
+        <li><strong>Not a cheat</strong>: keyboard and mouse input only. Nothing reads or changes game memory.</li>
+      </ul>
+    </div>
+    <div class="mock" role="img" aria-label="Drawing of the hub page: four account cards, each in game, with Rejoin and Start buttons">
+      <div class="bar">BSS Hub <span class="chip">Macro: Revolution Macro · RAM 9.8 of 31 GB free</span></div>
+      <div class="grid">
+        <div class="card"><div class="t">Alt 1 <span>in game</span></div><div class="screen"></div><div class="b"><i>Rejoin</i><i>Server link</i><i>Restart Revo</i></div></div>
+        <div class="card"><div class="t">Alt 2 <span>in game</span></div><div class="screen"></div><div class="b"><i>Rejoin</i><i>Server link</i><i>Restart Revo</i></div></div>
+        <div class="card"><div class="t">Alt 3 <span>in game</span></div><div class="screen"></div><div class="b"><i>Rejoin</i><i>Server link</i><i>Restart Revo</i></div></div>
+        <div class="card"><div class="t">Alt 4 <span>in game</span></div><div class="screen"></div><div class="b"><i>Rejoin</i><i>Server link</i><i>Start Revo</i></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="macros" class="alt">
+  <div class="wrap">
+    <h2>Pick your macro on the page</h2>
+    <p class="sub">After installing, open the hub and choose. Every account you add gets that macro. You can
+      switch later; accounts you already have keep theirs.</p>
+    <div class="cards macro">
+      <div class="box">
+        <h3>Aurex</h3>
+        <p>Free and open source (GPL-3.0).</p>
+        <ul>
+          <li>One click: the hub downloads it from Aurex's GitHub release and checks its checksum.</li>
+          <li>The hub can reopen Roblox for Aurex accounts. It uses the hub link, then Aurex's link, then a public server.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Revolution Macro</h3>
+        <p>Bring your own copy.</p>
+        <ul>
+          <li>Download Revo's Linux Flatpak yourself and upload it on the hub page.</li>
+          <li>Runs on Cordial on every account, as above.</li>
+          <li>If Roblox closes and Revo cannot recover, click <strong>Rejoin</strong> on the hub.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Everything on one page</h2>
+    <p class="sub">The hub is a web page at <code>http://localhost:8090</code> on your Linux PC.</p>
+    <div class="cards">
+      <div class="box"><div class="icon" aria-hidden="true">🖥️</div><h3>Live thumbnails</h3><p>Every account's screen, in-game status and RAM, plus the PC's RAM, load and NVIDIA GPU.</p></div>
+      <div class="box"><div class="icon" aria-hidden="true">🖱️</div><h3>A screen per account</h3><p>Click a thumbnail to control that account in your browser. The Macro button puts the macro over the game and back.</p></div>
+      <div class="box"><div class="icon" aria-hidden="true">🔒</div><h3>Private servers</h3><p>Give each account its own private server link. Rejoin puts it back in. Links are never shown on the page again.</p></div>
+      <div class="box"><div class="icon" aria-hidden="true">🐝</div><h3>Up to six accounts</h3><p>Each with its own Linux user, Roblox sign-in and macro settings. About 2.5 GB RAM per account.</p></div>
+      <div class="box"><div class="icon" aria-hidden="true">🛠️</div><h3>Built on your PC</h3><p>The installer builds Cordial and the hub from source. On NVIDIA, set up the driver first.</p></div>
+      <div class="box"><div class="icon" aria-hidden="true">🧹</div><h3>Clean uninstall</h3><p>One command removes the hub, its accounts and their data. It removes added packages when they can be removed safely.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="install" class="alt">
+  <div class="wrap">
+    <h2>Install in three steps</h2>
+    <p class="sub">Follow the <a href="guide.html">step-by-step guide</a> for NVIDIA setup, daily use and help if a step fails.</p>
+    <ol class="steps">
+      <li>
+        <h3>Download and extract</h3>
+        <p>Get <code>bss-hub-linux.tar.gz</code> from the
+          <a href="https://github.com/Mini004/bss-hub-linux/releases/latest">latest release</a> and extract it.</p>
+      </li>
+      <li>
+        <h3>Run the installer</h3>
+        <p>Open a terminal in the extracted folder. The first run builds Cordial and takes a while. If it stops,
+          fix the error it names and run it again.</p>
+        <pre><code>sudo bash install.sh</code></pre>
+      </li>
+      <li>
+        <h3>Open the hub, pick a macro, add accounts</h3>
+        <p>Open <code>http://localhost:8090</code>, pick Aurex or Revolution Macro, then click
+          <strong>+ Add Cordial account</strong> once per Roblox account and sign in on its screen.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="requirements">
+  <div class="wrap">
+    <h2>Requirements</h2>
+    <table>
+      <thead><tr><th scope="col">What</th><th scope="col">Needed</th></tr></thead>
+      <tbody>
+        <tr><td>System</td><td>64-bit Debian 12 or 13, Ubuntu 24.04 or 26.04, or Linux Mint 22, with its desktop and graphics driver working. Ubuntu 26.04 is recommended on NVIDIA.</td></tr>
+        <tr><td>Graphics</td><td>AMD or Intel, or NVIDIA with driver 555 or newer. This also applies to laptops with both NVIDIA and integrated graphics.</td></tr>
+        <tr><td>Memory</td><td>About 2.5 GB RAM per account, plus the system. Aurex is limited to 1.2 GB per account.</td></tr>
+        <tr><td>Disk and network</td><td>At least 25 GB free for sources and builds, and an internet connection.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="faq" class="alt">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details><summary>Is this a cheat?</summary><p>No. The macros press keys and move the mouse, like a person. The hub reads screen pixels and the client's own logs. Nothing reads or changes game memory.</p></details>
+    <details><summary>Is it free?</summary><p>Yes. BSS Hub is free and open source under GPL-3.0. Aurex is free too. Revolution Macro is its own product: you download it yourself, and its free version is enough for the Vic Hop relay.</p></details>
+    <details><summary>Can I switch between Aurex and Revolution Macro?</summary><p>Yes. "Change macro" on the hub page switches it for accounts you add afterwards. Accounts you already have keep their macro.</p></details>
+    <details><summary>Does it work on Windows?</summary><p>No, BSS Hub needs Linux. Each account is a Linux user with its own headless desktop, which is what lets several clients run side by side.</p></details>
+    <details><summary>Is my login safe?</summary><p>You sign in to each account yourself, on its own screen. Nothing copies a login between accounts, and the hub listens only on your own PC.</p></details>
+    <details><summary>How do I remove it?</summary><p>Run <code>sudo bash uninstall.sh</code> in the extracted folder and type REMOVE. It deletes the hub and the accounts it created, including their sign-ins and settings.</p></details>
+  </div>
+</section>
+
+<section class="support" id="support">
+  <div class="wrap">
+    <h2>Support the project</h2>
+    <p>BSS Hub is free. If it saves you time, you can support its development on Patreon. Bugs and ideas go to GitHub Issues.</p>
+    <div class="hero"><div class="actions">
+      <a class="btn patreon" href="https://www.patreon.com/ATaddyjourney">Support on Patreon</a>
+      <a class="btn" href="https://github.com/Mini004/bss-hub-linux/issues">Report a bug</a>
+    </div></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>BSS Hub for Linux · <a href="https://github.com/Mini004/bss-hub-linux/blob/main/LICENSE">GPL-3.0</a> · <a href="https://github.com/Mini004/bss-hub-linux">Source on GitHub</a></span>
+    <span>Not affiliated with Roblox, Onett, Aurex, Revolution Macro or Cordial.</span>
+  </div>
+</footer>
+</body>
+</html>

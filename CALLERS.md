@@ -6,15 +6,20 @@ bundle. `server/NAME` installs as `/usr/local/lib/bss/NAME` unless noted.
 | Caller | Required files / binaries | Supply |
 |---|---|---|
 | systemd hub unit | bss-hub | `source/bss-macro/crates/hub`, built by install.sh to `/usr/local/bin` |
-| bss-hub | bss-ctl, account-new, bssctl thumb | `server/bss-ctl`, `server/account-new`, `crates/ctl` built to `/usr/local/bin/bssctl` |
+| bss-hub | bss-ctl, account-new, macro-pick, bssctl thumb | `server/bss-ctl`, `server/account-new`, `server/macro-pick`, `crates/ctl` built to `/usr/local/bin/bssctl` |
+| macro-pick | Aurex release download, sha256sum, cmp | `curl` package; Aurex 0.5.2's Linux Flatpak from github.com/fenixJK/Aurex, pinned SHA-256; coreutils, diffutils |
 | bss-hub Screen | wayvnc; noVNC vnc.html + JS | `wayvnc` package; pinned noVNC 1.6 downloaded by install.sh, `server/novnc/bss-revo.js` |
 | bss-hub GPU status | nvidia-smi | Optional host NVIDIA driver tool; absent on Mesa is handled by the hub |
-| account-new | instance-new.sh, cordial-env, revo-setup, Cordial | all in `server/`; Cordial built by build-cordial.sh |
+| account-new | macro-pick, instance-new.sh, cordial-env, revo-setup or aurex-setup, Cordial | all in `server/` (`server/aurex/` installs as `/usr/local/lib/bss/aurex/`); Cordial built by build-cordial.sh |
+| aurex-setup | Aurex bundle, aurex-altN, aurex-openuri, aurex-qurl.c, gcc, dbus-send | `/var/lib/bss/aurex/Aurex.flatpak` from macro-pick; `server/aurex/`; build-essential, dbus packages |
+| aurex-altN | Aurex Flatpak, swaymsg, python3, aurex-close | Flatpak installed by aurex-setup; `/usr/local/sbin/aurex-altN` links made by aurex-setup to `server/aurex/aurex-alt` |
+| aurex-openuri | python3-gi (GLib D-Bus), Aurex's cordial-hop and cordial-join | python3-gi package; `server/aurex/` |
+| aurex-ctl, aurex-keep | Aurex's cordial-join, bss-ctl, aurex-altN | `server/aurex/`, `system/aurex-keep.service` |
 | instance-new.sh | sway, wayvnc, websockify, seat-hold | Debian packages; `server/seat-hold`; Debian 12 isolated library from build-wlroots.sh |
 | sway config | seat-hold; revo-altN toggle; dbus-update-activation-environment | `server/seat-hold`; `server/revo-alt1` installed in `/usr/local/sbin`, aliases created by revo-setup; dbus-x11 package |
 | seat-hold | bssctl seat-hold | `crates/ctl`, built by install.sh |
-| bss-ctl | cordial-env, Cordial, sober-window, bssctl nav arrive, revo-altN | `server/cordial-env`, `server/sober-window`, `server/revo-alt1`; local builds |
-| revo-setup | Revo bundle, revo-altN, revo-bin aliases | Owner supplies `/var/lib/bss/RevolutionMacro.flatpak`; install.sh installs `server/revo-alt1` and aliases flatpak/xdg-open/pgrep/pkill to `server/revo-shim` |
+| bss-ctl | cordial-env, Cordial, sober-window, bssctl nav arrive, revo-altN, aurex-ctl | `server/cordial-env`, `server/sober-window`, `server/revo-alt1`, `server/aurex/aurex-ctl`; local builds |
+| revo-setup | Revo bundle, revo-altN, revo-bin aliases | Owner uploads it on the hub page (macro-pick stores `/var/lib/bss/RevolutionMacro.flatpak`); install.sh installs `server/revo-alt1` and aliases flatpak/xdg-open/pgrep/pkill to `server/revo-shim` |
 | revo-altN | RevolutionMacro Flatpak, swaymsg, python3, systemd-run | Owner-supplied Flatpak installed by revo-setup; Debian packages |
 | revo-shim | cordial-join, cordial-hop, xdotool, real flatpak/xdg-open/pgrep/pkill | `server/cordial-join`, `server/cordial-hop`; packages |
 | cordial-join | cordial-env, Cordial, sober-window, cordial-arrive | all supplied in `server/`, plus local Cordial build |
@@ -31,5 +36,6 @@ files manually. No lock is changed or bypassed.
 Standard utilities are supplied by bash/coreutils/grep/sed/gawk-or-mawk/findutils,
 util-linux, procps, passwd, iproute2, sudo, systemd and systemd-container. The
 base Debian installation supplies the essential packages; packages.txt explicitly
-lists the additional commands and build dependencies. Revo itself is the one
-required proprietary binary deliberately absent from the bundle.
+lists the additional commands and build dependencies. Neither macro is shipped: Aurex
+is downloaded from its own release when picked, and Revo, proprietary, is uploaded by
+its owner.

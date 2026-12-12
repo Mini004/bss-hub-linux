@@ -1,0 +1,168 @@
+#!/usr/bin/python3
+# aurex-close (installed /usr/local/lib/bss/aurex/aurex-close; user unit aurex-close, started by
+# aurex-alt start): Aurex closes Roblox before a server change (Alt Sync guide/attack slots, Vic Hop),
+# a /rejoin or a stuck-game recovery with only _NET_CLOSE_WINDOW to the window manager
+# (src/platform/linux.cpp close_client; its "force close" sends the same again) and waits 10 s for
+# the window to go. sway's Xwayland window manager ignores that message (12-11: the window stayed),
+# so Aurex stopped with "Closing the interrupted Roblox client timed out" and never joined. This
+# listens for the message on the root window and closes Cordial, as bss-ctl's stop_client does.
+#
+# Aurex also skips the old window's X11 id when it waits for the new Roblox window (restart rejoins:
+# client_rejoin.cpp excluded_). Xwayland gives a new client the lowest free slot, so a restarted
+# Cordial got the old slot and the very same window id (12-11) and Aurex would never take it
+# ("Waiting for Roblox to open timed out"). When a Sober window is destroyed, this holds its old
+# client slot (a spare X connection) until the next Sober window maps, at most 150 s.
+import builtins
+import ctypes
+import select
+import subprocess
+import time
+
+_print = builtins.print
+print = lambda *a, **k: _print(time.strftime("%H:%M:%S"), *a, **k)  # noqa: E731 (own log file, no journal time)
+X = ctypes.CDLL("libX11.so.6")
+X.XOpenDisplay.restype = ctypes.c_void_p
+X.XOpenDisplay.argtypes = [ctypes.c_char_p]
+X.XDefaultRootWindow.restype = ctypes.c_ulong
+X.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+X.XInternAtom.restype = ctypes.c_ulong
+X.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+X.XSelectInput.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_long]
+X.XFree.argtypes = [ctypes.c_void_p]
+X.XCloseDisplay.argtypes = [ctypes.c_void_p]
+X.XQueryTree.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),
+                         ctypes.POINTER(ctypes.POINTER(ctypes.c_ulong)), ctypes.POINTER(ctypes.c_uint)]
+X.XPending.argtypes = [ctypes.c_void_p]
+X.XConnectionNumber.argtypes = [ctypes.c_void_p]
+
+
+class DisplayHead(ctypes.Structure):
+    """The start of Xlib's struct _XDisplay (Xlibint.h), up to resource_mask."""
+    _fields_ = [("ext_data", ctypes.c_void_p), ("free_funcs", ctypes.c_void_p), ("fd", ctypes.c_int),
+                ("conn_checker", ctypes.c_int), ("major", ctypes.c_int), ("minor", ctypes.c_int),
+                ("vendor", ctypes.c_void_p), ("resource_base", ctypes.c_ulong), ("resource_mask", ctypes.c_ulong)]
+
+
+def head(dpy):
+    return ctypes.cast(dpy, ctypes.POINTER(DisplayHead)).contents
+
+
+class ClientMessage(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int),
+                ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("message_type", ctypes.c_ulong),
+                ("format", ctypes.c_int), ("l", ctypes.c_long * 5)]
+
+
+class XEvent(ctypes.Union):
+    _fields_ = [("xclient", ClientMessage), ("pad", ctypes.c_long * 24)]
+
+
+class ClassHint(ctypes.Structure):
+    _fields_ = [("name", ctypes.c_void_p), ("cls", ctypes.c_void_p)]
+
+
+X.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.POINTER(XEvent)]
+X.XGetClassHint.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ClassHint)]
+# the window may be gone by the time it is looked up (Aurex sends the close twice): no exit on X errors
+ON_ERROR = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda _d, _e: 0)
+X.XSetErrorHandler(ON_ERROR)
+CLIENT_MESSAGE, DESTROY_NOTIFY, MAP_NOTIFY, SUBSTRUCTURE_NOTIFY = 33, 17, 19, 1 << 19
+
+
+def sober(names):
+    """Aurex's own test (linux.cpp describe): either WM_CLASS part is sober or org.vinegarhq.sober."""
+    return bool({n.lower() for n in names} & {b"sober", b"org.vinegarhq.sober"})
+
+
+assert sober([b"sober", b"org.vinegarhq.Sober"]) and not sober([b"aurex", b"Aurex"])
+
+
+def class_names(window):
+    hint = ClassHint()
+    if not X.XGetClassHint(d, window, ctypes.byref(hint)):
+        return []
+    names = [ctypes.string_at(p) for p in (hint.name, hint.cls) if p]
+    for p in (hint.name, hint.cls):
+        if p:
+            X.XFree(p)
+    return names
+
+
+def scan():
+    """Sober windows among the root's children. sober-window renames Cordial's class after the window
+    maps, so a MapNotify alone misses it (12-11): the main loop rescans every 2 s."""
+    r, p, kids, count = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.POINTER(ctypes.c_ulong)(), ctypes.c_uint()
+    found = set()
+    if X.XQueryTree(d, X.XDefaultRootWindow(d), r, p, kids, count):
+        found = {kids[i] for i in range(count.value) if sober(class_names(kids[i]))}
+        if kids:
+            X.XFree(kids)
+    return found
+
+
+def hold(slot_base):
+    """A spare connection in the client slot whose resource base is slot_base, or None. The slot is
+    free only once the old Cordial's connection is gone, which on a graceful exit is after its
+    window (12-11, alt 17: the restarted Cordial got the old window id again): tries for 5 s."""
+    end = time.monotonic() + 5
+    while True:
+        held, spare = None, []
+        for _ in range(16):  # each new connection takes the lowest free slot
+            c = X.XOpenDisplay(None)
+            if not c:
+                break
+            if head(c).resource_base == slot_base:
+                held = c
+                break
+            spare.append(c)
+        for c in spare:
+            X.XCloseDisplay(c)
+        if held or time.monotonic() > end:
+            return held
+        time.sleep(0.1)
+
+d = X.XOpenDisplay(None)
+assert d, "no X display (DISPLAY unset or Xwayland down)"
+close = X.XInternAtom(d, b"_NET_CLOSE_WINDOW", 0)
+mask = head(d).resource_mask
+# client messages sent to the root, and top-level windows mapped and destroyed
+X.XSelectInput(d, X.XDefaultRootWindow(d), SUBSTRUCTURE_NOTIFY)
+ev, windows, held, held_until, scanned = XEvent(), scan(), None, 0.0, time.monotonic()
+while True:
+    if not X.XPending(d):
+        select.select([X.XConnectionNumber(d)], [], [], 2)
+    if held and time.monotonic() > held_until:
+        X.XCloseDisplay(held)
+        held = None
+    if time.monotonic() - scanned >= 2:
+        for w in scan() - windows:
+            windows.add(w)
+            print(f"Roblox window {w:#x} found", flush=True)
+            if held:  # the new Cordial is in: it got another slot
+                X.XCloseDisplay(held)
+                held = None
+        scanned = time.monotonic()
+    while X.XPending(d):
+        X.XNextEvent(d, ctypes.byref(ev))
+        t, w = ev.xclient.type, ev.xclient.window
+        if t == MAP_NOTIFY:
+            w = ev.pad[5]  # XMapEvent.window, as XDestroyWindowEvent's: the 6th long
+            if w not in windows and sober(class_names(w)):
+                windows.add(w)
+                print(f"Roblox window {w:#x} mapped", flush=True)
+                if held:  # the new Cordial is in: it got another slot
+                    X.XCloseDisplay(held)
+                    held = None
+        elif t == DESTROY_NOTIFY:
+            w = ev.pad[5]
+            if w in windows:
+                windows.discard(w)
+                if held:
+                    X.XCloseDisplay(held)
+                held = hold(w & ~mask)
+                held_until = time.monotonic() + 150
+                print(f"Roblox window {w:#x} closed: {'holding' if held else 'could not hold'} its X client slot", flush=True)
+        elif t == CLIENT_MESSAGE and ev.xclient.message_type == close and sober(class_names(w)):
+            print("Aurex closed Roblox: stopping Cordial", flush=True)
+            subprocess.run(["systemctl", "--user", "stop", "game.service"], check=False)
+            subprocess.run(["flatpak", "kill", "io.github.luohoa97.Cordial"], check=False)

@@ -18,7 +18,8 @@ uid=$(id -u "$u") h=/home/$u
 app=com.revolutionmacro.RevolutionMacro cordial=io.github.luohoa97.Cordial
 bundle=/var/lib/bss/RevolutionMacro.flatpak bin=/usr/local/lib/bss/revo-bin
 runtime=$(cat "/etc/bss/runtime-$n" 2>/dev/null || echo sober)
-as_user() { sudo -u "$u" XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"; }
+# env: Flatpak refuses --user when sudo runs it directly (Mint 22, Ubuntu 24.04)
+as_user() { sudo -u "$u" env XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"; }
 
 # Revo may need a runtime not used by Cordial; each alt has its own user install.
 as_user flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo

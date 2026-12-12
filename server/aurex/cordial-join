@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# cordial-join LINK (Aurex's copy of ../cordial-join, installed /usr/local/lib/bss/aurex/cordial-join),
+# run as an Aurex alt's own user by aurex-openuri and aurex-ctl join: restart that alt's Cordial into
+# LINK on X11 with Sober's window class (sober-window), which Aurex binds. The sign-in is kept in a
+# file (CORDIAL_SECRET_STORE): bss-ctl join starts the first launcher of an Aurex alt the same way.
+set -euo pipefail
+link=${1:?usage: cordial-join roblox://...}
+# Revo's hop link is roblox://placeId=…&gameInstanceId=… (no "?"); our Cordial build appends its join
+# attempt fields after a "?" (patch-151), which garbled it and nothing joined. Use the long form.
+case "$link" in roblox://placeId=*) link="roblox://experiences/start?${link#roblox://}" ;; esac
+. /usr/local/lib/bss/cordial-env
+systemctl --user stop arrive.service sober-window.service game.service 2>/dev/null || true
+flatpak kill io.github.luohoa97.Cordial 2>/dev/null || true
+sleep 2
+# CORDIAL_DEV_CONTROL: Cordial's devctl socket (in the alt's own 0700 profile), for in-place hops (cordial-hop)
+# CORDIAL_NO_POINTER_LOCK: Cordial's X11 pointer lock (XGrabPointer + XWarpPointer, deltas from the
+# window centre) under Xwayland turns the viewer's absolute pointer into huge jumps: the mouse was
+# "10x" and nothing in the game could be clicked (the user, 12-10). Macros turn the camera with keys.
+systemd-run --quiet --user --unit=game --collect --description="Roblox (Cordial) for $USER" \
+  --setenv=WAYLAND_DISPLAY=wayland-1 --setenv=CORDIAL_X11=1 --setenv=CORDIAL_SECRET_STORE=file --setenv=CORDIAL_NO_POINTER_LOCK=1 --setenv=CORDIAL_DEV_CONTROL=1 "${CORDIAL_ENV[@]}" \
+  "${CORDIAL_CMD[@]}" --profile default --play "$link"
+systemd-run --quiet --user --unit=sober-window --collect /usr/local/lib/bss/sober-window
+# Cordial's Bee Swarm sits on its own "Loading" for good unless the pointer moves while it loads
+# (HANDOFF trap 3) and Revo does not move it then: after night searches most hops timed out
+# (EXPERIMENTS 12-04). cordial-arrive keeps it moving until the top bar shows (or closes the game).
+/usr/local/lib/bss/cordial-arrive

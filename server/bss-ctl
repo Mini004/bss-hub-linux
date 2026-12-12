@@ -9,7 +9,9 @@
 #   join-public N  same, but always a public server
 #   stop N         stop the client (wrapper unit + Flatpak app scope)
 #   restart N      restart the alt's whole systemd user session (sway, wayvnc, noVNC, client)
-#   revo N         restart the alt's Revolution Macro and show it (`revo-altN restart`)
+#   revo N         restart the alt's macro and show it (`revo-altN restart`, or Aurex's)
+#   An Aurex alt (/etc/bss/aurex-N, aurex-setup) has join, revo and link-status done by aurex-ctl.
+#   thumb N        a small picture of the alt's screen on stdout (the hub's card)
 #   link-set N     save this alt's private server link from one line on stdin (empty: remove it)
 #   link-status N  say which kind of link the alt joins with (never the link)
 #   link-get N     the alt's own link on stdout (the hub's Copy link button; never the shared link)
@@ -33,8 +35,40 @@ fi
 u="bss$n"
 id "$u" >/dev/null 2>&1 || { echo "no such instance: $u" >&2; exit 2; }
 uid=$(id -u "$u")
+if [ "$verb" = thumb ]; then
+  # `timeout` runs as the alt, below sudo: a limit in the hub would leave a stuck bssctl behind
+  # (2026-11-25: 1843 of them piled up while the alts' captures were stuck).
+  exec runuser -u "$u" -- env XDG_RUNTIME_DIR="/run/user/$uid" WAYLAND_DISPLAY=wayland-1 timeout -k 2 10 /usr/local/bin/bssctl thumb 4
+fi
 runtime=$(cat "/etc/bss/runtime-$n" 2>/dev/null || echo sober)
-as_user() { sudo -u "$u" XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"; }
+# env: Flatpak refuses --user when sudo runs it directly (Mint 22, Ubuntu 24.04)
+as_user() { sudo -u "$u" env XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"; }
+# A new account has no Roblox yet: a join would only close Cordial's window, the one with the Download
+# button ("there is no Roblox build to run", 2026-12-12). Keep it open, or open it again.
+if [ "$runtime" = cordial ] && [[ "$verb" = join* ]]; then
+  . /usr/local/lib/bss/cordial-env
+  if ! compgen -G "$(getent passwd "$u" | cut -d: -f6)/${CORDIAL_PROFILES%/profiles}/builds/*/libroblox.so" >/dev/null; then
+    rm -f "/run/aurex-stopped-$n"
+    if ! systemctl --user -M "$u@" -q is-active game.service; then
+      # A Cordial left outside game.service would take over the new one's start
+      if as_user flatpak kill io.github.luohoa97.Cordial 2>/dev/null; then sleep 2; fi
+      # The settings of cordial-join, so a game opened from inside Roblox works with the macro too
+      aurex=()
+      [ ! -e "/etc/bss/aurex-$n" ] || aurex=(--setenv=CORDIAL_SECRET_STORE=file --setenv=CORDIAL_NO_POINTER_LOCK=1)
+      systemd-run --quiet --user -M "$u@" --unit=game --collect --setenv=WAYLAND_DISPLAY=wayland-1 \
+        --setenv=CORDIAL_X11=1 --setenv=CORDIAL_DEV_CONTROL=1 "${aurex[@]}" "${CORDIAL_ENV[@]}" "${CORDIAL_CMD[@]}"
+      systemctl --user -M "$u@" stop sober-window.service 2>/dev/null || true
+      systemd-run --quiet --user -M "$u@" --unit=sober-window --collect /usr/local/lib/bss/sober-window
+    fi
+    echo "Roblox is not downloaded on this account yet. Open its Screen, click the Roblox button, then Download Roblox, and sign in."
+    exit 0
+  fi
+fi
+# Aurex alts join on X11 with their sign-in file, and their macro button restarts Aurex (aurex-ctl
+# calls back here only for stop, restart, link-set and link-get)
+if [ -e "/etc/bss/aurex-$n" ]; then
+  case "$verb" in join|revo|link-status) exec /usr/local/lib/bss/aurex/aurex-ctl "$verb" "$n" ;; esac
+fi
 
 stop_client() {
   systemctl --user -M "$u@" stop arrive.service sober-window.service 2>/dev/null || true
@@ -82,7 +116,7 @@ start_client() {  # $1 = roblox:// link
       # /etc/bss/x11-N: the game window on Xwayland (CORDIAL_X11) with Sober's WM_CLASS, for Revo
       # (needs `xwayland enable` in that alt's sway; same as cordial-join)
       local x11=()
-      [ -e "/etc/bss/x11-$n" ] && x11=(--setenv=CORDIAL_X11=1)
+      [ -e "/etc/bss/x11-$n" ] && x11=(--setenv=CORDIAL_X11=1 --setenv=CORDIAL_DEV_CONTROL=1)
       systemd-run --quiet --user -M "$u@" --unit=game --collect --description="Roblox (Cordial) for $u" \
         --setenv=WAYLAND_DISPLAY=wayland-1 "${x11[@]}" "${CORDIAL_ENV[@]}" "${CORDIAL_CMD[@]}" \
         --profile default --play "$link"
@@ -106,6 +140,7 @@ start_arrive() {
 
 case "$verb" in
   stop)
+    [ ! -e "/etc/bss/aurex-$n" ] || touch "/run/aurex-stopped-$n"  # aurex-keep leaves it closed
     stop_client
     echo "stopped $u" ;;
   join|join-public)

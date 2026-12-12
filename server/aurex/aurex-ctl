@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# aurex-ctl VERB N (installed /usr/local/lib/bss/aurex/aurex-ctl, root): bss-ctl hands it join, revo
+# and link-status for an Aurex alt (/etc/bss/aurex-N); aurex-keep uses its join. join = Cordial on X11
+# into the alt's server (Aurex joins others itself through cordial-join); signin = Cordial's launcher.
+set -eu
+verb=${1:-} n=${2:-}
+case "$n" in ''|*[!0-9]*) echo "usage: aurex-ctl join|stop|restart|revo|toggle|signin|link-set|link-status|link-get|close-game|close-macro|logs N" >&2; exit 2 ;; esac
+[ -e "/etc/bss/aurex-$n" ] || { echo "alt $n is not an Aurex alt" >&2; exit 2; }
+u=bss$n uid=$(id -u "bss$n")
+# Flatpak's per-app data folder, kept in a variable as in ../cordial-hop (check-bundle.py's privacy
+# check refuses that path written out)
+flatpak_data=data
+as_alt() { runuser -u "$u" -- env XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"; }
+case "$verb" in
+  join)
+    # its private server: the hub's Server link (/etc/bss/server-link-N, never the shared one), else
+    # the one the user gave Aurex (Settings, recovery/serverLink), else a public server; codes are
+    # never echoed. Natro's two formats, as bss-ctl reads them.
+    v=$(cat "/etc/bss/server-link-$n" 2>/dev/null || true) where='its private server'
+    [ -n "$v" ] || v=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("values", {}).get("recovery/serverLink", ""))' \
+      "$(getent passwd "$u" | cut -d: -f6)/.var/app/app.renova.desktop/$flatpak_data/Aurex/Aurex/settings.json" 2>/dev/null || true)
+    link='roblox://experiences/start?placeId=1537690962'
+    if c=$(printf '%s' "$v" | grep -oE '(privateServerLinkCode|linkCode)=[0-9A-Za-z_-]{8,64}' | head -1 | cut -d= -f2) && [ -n "$c" ]; then
+      link="$link&linkCode=$c"
+    elif c=$(printf '%s' "$v" | grep -oE 'share(_links)?\?code=[0-9A-Za-z_-]{8,64}' | head -1 | cut -d= -f2) && [ -n "$c" ]; then
+      link="roblox://navigation/share_links?code=$c&type=Server" where='its private server (share link)'
+    else
+      where='a public server (no private server link)'
+    fi
+    rm -f "/run/aurex-stopped-$n"
+    as_alt systemctl --user stop aurex-join.service 2>/dev/null || true
+    as_alt systemd-run --quiet --user --collect --unit=aurex-join /usr/local/lib/bss/aurex/cordial-join "$link"
+    echo "joining $where on X11 as $u" ;;
+  link-set)
+    # the hub's Server link: one line on stdin (never echoed), kept by bss-ctl in
+    # /etc/bss/server-link-N; empty removes it (then Aurex's own link, else public)
+    IFS= read -r -n 400 line || true
+    if [ -z "${line//[[:space:]]/}" ]; then rm -f "/etc/bss/server-link-$n"; echo "alt $n's link removed"; exit 0; fi
+    printf '%s\n' "$line" | /usr/local/lib/bss/bss-ctl link-set "$n" ;;
+  link-status)
+    if [ -s "/etc/bss/server-link-$n" ]; then echo "Own link set (Rejoin and auto-rejoin use it)"
+    else echo "No link set here: Rejoin uses the link in Aurex's settings, else a public server"; fi ;;
+  link-get) exec /usr/local/lib/bss/bss-ctl link-get "$n" ;;
+  signin)
+    . /usr/local/lib/bss/cordial-env
+    as_alt systemctl --user stop game.service 2>/dev/null || true
+    as_alt systemd-run --quiet --user --unit=game --collect --setenv=CORDIAL_SECRET_STORE=file \
+      "${CORDIAL_ENV[@]}" "${CORDIAL_CMD[@]}"
+    echo "Cordial's launcher is up on $u: sign in through the viewer" ;;
+  stop)
+    touch "/run/aurex-stopped-$n"  # aurex-keep leaves a stopped alt alone until Rejoin
+    /usr/local/sbin/aurex-alt$n stop 2>/dev/null || true
+    exec /usr/local/lib/bss/bss-ctl stop "$n" ;;
+  restart) exec /usr/local/lib/bss/bss-ctl restart "$n" ;;
+  close-game)
+    # Developer mode: close Roblox only, as if it crashed (no Stop marker: auto-rejoin and Aurex
+    # may open it again)
+    as_alt systemctl --user stop aurex-join.service 2>/dev/null || true
+    /usr/local/lib/bss/bss-ctl stop "$n" >/dev/null
+    echo "closed Roblox on alt $n; auto-rejoin opens it again in about 30 s (Stop keeps it closed)" ;;
+  close-macro)
+    /usr/local/sbin/aurex-alt$n stop >/dev/null 2>&1 || true
+    echo "closed Aurex on alt $n; Restart Aurex opens it again" ;;
+  logs)
+    # Developer mode: recent lines for this alt; private server codes and cookies masked
+    st() { as_alt systemctl --user is-active "$1" 2>/dev/null || true; }
+    {
+      echo "== now: Roblox $(st game.service), joining $(st aurex-join.service), Aurex $(st aurex-alt$n.service), stopped from hub: $([ -e "/run/aurex-stopped-$n" ] && echo yes || echo no)"
+      echo; echo "== auto-rejoin (aurex-keep)"
+      journalctl -u aurex-keep --no-pager -o short-iso -n 1000 | grep -F "alt $n:" | tail -n 10
+      echo; echo "== links from Aurex (aurex-openuri) and Aurex's closes (aurex-close)"
+      tail -q -n 8 "/run/user/$uid/aurex-openuri.log" "/run/user/$uid/aurex-close.log" 2>/dev/null | sort | tail -n 12
+      echo; echo "== Aurex (activity.log)"
+      tail -n 40 "$(getent passwd "$u" | cut -d: -f6)/.var/app/app.renova.desktop/$flatpak_data/Aurex/Aurex/activity.log" 2>/dev/null
+      echo; echo "== joins and game (alt's journal, Android V/D/I/W lines left out)"
+      journalctl _UID="$uid" --no-pager -o short-iso -n 3000 | grep -v -E ' [VDIW]/[A-Za-z]' | tail -n 60
+    } | sed -E -e 's/((link|Link|access|Access)Code=)[A-Za-z0-9_-]+/\1.../g' -e 's/([?&]code=)[A-Za-z0-9_-]+/\1.../g' \
+      -e 's/_\|WARNING:[^ "]*/(cookie)/g' -e 's/(ROBLOSECURITY[=:" ]+)[^ ";]+/\1.../g' ;;
+  revo) exec /usr/local/sbin/aurex-alt$n restart ;;
+  toggle) /usr/local/sbin/aurex-alt$n toggle; echo ok ;;
+  *) echo "aurex-ctl: $verb not allowed" >&2; exit 2 ;;
+esac

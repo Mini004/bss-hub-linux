@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BSS Hub for Linux beginner guide</title>
+<meta name="description" content="Install BSS Hub on Linux Mint or Ubuntu and start your first Bee Swarm Simulator macro.">
+<style>
+  :root {
+    --bg: #12110e; --bg2: #1a1915; --panel: #211f1a; --ink: #f1efe8; --muted: #b3afa4; --line: #34312a;
+    --honey: #f0b429; --link: #ffd36b; --radius: 14px; --max: 1080px;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #fbf8ef; --bg2: #f3eee0; --panel: #ffffff; --ink: #1d1d1b; --muted: #5d5a52; --line: #e3ddca;
+      --honey: #e0a106; --link: #8a5a00; color-scheme: light; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+  [id] { scroll-margin-top: 8rem; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 22px; }
+  .skip { position: absolute; left: -999px; }
+  .skip:focus { left: 12px; top: 12px; background: var(--panel); padding: 8px 12px; z-index: 9; }
+
+  nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 18px; height: 60px; }
+  nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--ink); text-decoration: none; }
+  nav .brand svg { width: 30px; height: 30px; }
+  nav ul { display: flex; gap: 18px; list-style: none; margin: 0 0 0 auto; padding: 0; }
+  nav ul a { color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav ul a:hover { color: var(--ink); }
+  nav ul a[aria-current] { color: var(--ink); text-decoration: underline; text-underline-offset: .22em; }
+  @media (max-width: 860px) {
+    nav .wrap { height: auto; min-height: 60px; gap: 12px; flex-wrap: wrap; padding-block: 8px; }
+    nav .brand { margin-right: auto; }
+    nav ul { margin: 0; }
+    nav li:not(.guide-link) { display: none; }
+  }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 10px; font-weight: 650; text-decoration: none; border: 1px solid var(--line); color: var(--ink); background: var(--panel); }
+  .btn.patreon { background: #ff424d; color: #1d1d1b; border-color: transparent; padding: 8px 14px; font-size: 14px; }
+  .btn:hover { filter: brightness(1.07); }
+
+  header.hero { padding: clamp(32px, 6vw, 64px) 0 32px; text-align: center; background: radial-gradient(ellipse at top, color-mix(in srgb, var(--honey) 16%, transparent), transparent 62%); }
+  .hero h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02em; }
+  .hero .lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); margin: 0 auto; }
+  main.wrap { max-width: 780px; padding-bottom: 44px; }
+  h2 { font-size: clamp(25px, 3.4vw, 34px); line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  main section + section { margin-top: 32px; }
+  main p { margin: 0 0 10px; }
+
+  .steps { padding: 0; margin: 0; list-style: none; display: grid; gap: 16px; }
+  .steps > li { min-width: 0; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .steps h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 19px; line-height: 1.3; }
+  .step-number { flex: 0 0 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #1d1d1b; background: var(--honey); }
+  .check { margin-bottom: 0; }
+  details { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-top: 12px; }
+  summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
+  details p { margin: 6px 0 0; }
+  pre { margin: 0; background: #0b0a08; color: #f1efe8; border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; overflow-x: auto; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre:focus-visible { outline-color: var(--honey); }
+  code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+  :not(pre) > code, .url { overflow-wrap: anywhere; }
+  pre code { font-size: inherit; }
+  .command { margin: 8px 0 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .copy { align-self: flex-end; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-weight: 650; color: var(--ink); background: var(--bg2); cursor: pointer; }
+  .copy:hover { background: var(--panel); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 480px) {
+    .wrap { padding-inline: 14px; }
+    .steps > li { padding: 14px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    nav .wrap { gap: 10px; }
+    nav .brand { gap: 6px; }
+    nav .brand svg { width: 24px; height: 24px; }
+    nav .btn.patreon { padding-inline: 8px; font-size: 13px; }
+  }
+
+  footer { padding: 30px 0 46px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: space-between; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 256 256" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="honey" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f7c948"/>
+            <stop offset="1" stop-color="#d99100"/>
+          </linearGradient>
+        </defs>
+        <path d="M128 14 L226 70.5 L226 185.5 L128 242 L30 185.5 L30 70.5 Z" fill="url(#honey)" stroke="#1d1d1b" stroke-width="10" stroke-linejoin="round"/>
+        <g fill="#1d1d1b">
+          <path d="M128 73 L151.4 86.5 L151.4 113.5 L128 127 L104.6 113.5 L104.6 86.5 Z"/>
+          <path d="M102 118 L125.4 131.5 L125.4 158.5 L102 172 L78.6 158.5 L78.6 131.5 Z"/>
+          <path d="M154 118 L177.4 131.5 L177.4 158.5 L154 172 L130.6 158.5 L130.6 131.5 Z"/>
+        </g>
+        <g fill="#3fbf74">
+          <circle cx="128" cy="100" r="7"/>
+          <circle cx="102" cy="145" r="7"/>
+          <circle cx="154" cy="145" r="7"/>
+        </g>
+      </svg>
+      BSS Hub
+    </a>
+    <ul>
+      <li><a href="index.html#revo-cordial">Revo on Cordial</a></li>
+      <li><a href="index.html#macros">Macros</a></li>
+      <li><a href="index.html#features">Features</a></li>
+      <li><a href="index.html#install">Install</a></li>
+      <li class="guide-link"><a href="guide.html" aria-current="page">Guide</a></li>
+      <li><a href="index.html#faq">FAQ</a></li>
+      <li><a href="https://github.com/Mini004/bss-hub-linux">GitHub</a></li>
+    </ul>
+    <a class="btn patreon" href="https://www.patreon.com/ATaddyjourney">Support on Patreon</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>Set up BSS Hub for Linux</h1>
+    <p class="lead">Start your first Bee Swarm macro on Linux Mint 22 Cinnamon.</p>
+    <p class="lead">The Ubuntu 24.04 and 26.04 notes show where the steps differ.</p>
+  </div>
+</header>
+
+<main class="wrap" id="main" tabindex="-1">
+  <section aria-labelledby="setup">
+    <h2 id="setup">Set up your first account</h2>
+    <ol class="steps" role="list">
+      <li>
+        <h3><span class="step-number">1</span> Check your laptop</h3>
+        <p>Use a 64-bit PC with at least 25 GB of free disk space.</p>
+        <p>Allow about 2.5 GB of RAM per account, plus memory for Linux and the macro.</p>
+        <p>Plug in the charger. Connect to the internet.</p>
+        <p>With 16 GB of RAM, start with one account. Add up to about four if the hub shows enough free RAM.</p>
+        <p class="check"><strong>You should see:</strong> The laptop is charging and has at least 25 GB free.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>Open your file manager. Open your home folder's properties to check free space.</p>
+          <p>Free up space before you download the bundle.</p>
+        </details>
+      </li>
+      <li>
+        <h3><span class="step-number">2</span> Update Linux Mint</h3>
+        <p>Open <strong>Update Manager</strong>. Click <strong>Install Updates</strong> if updates are listed.</p>
+        <p>On Ubuntu, use <strong>Software Updater</strong> instead.</p>
+        <p>Restart when the updates finish.</p>
+        <p class="check"><strong>You should see:</strong> Your desktop again after you sign in.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>Check that a website opens on the laptop. Open the updater again and retry.</p>
+        </details>
+      </li>
+      <li>
+        <h3><span class="step-number">3</span> Keep the laptop awake</h3>
+        <p>Open <strong>System Settings</strong>, then <strong>Power Management</strong>.</p>
+        <p>In the <strong>On A/C power</strong> column, set <strong>Suspend when inactive for</strong> to <strong>Never</strong>.</p>
+        <p>In the same column, set <strong>When the lid is closed</strong> to <strong>Do nothing</strong>.</p>
+        <p>On Ubuntu, open <strong>Settings</strong>, then <strong>Power</strong>. Turn off <strong>Automatic Suspend</strong> when plugged in.</p>
+        <p>Keep the lid open on Ubuntu. Sleep stops every account.</p>
+        <p class="check"><strong>You should see:</strong> Idle sleep is off when the laptop is plugged in.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>If Mint still sleeps when you close the lid, leave it open while accounts run.</p>
+        </details>
+      </li>
+      <li id="graphics">
+        <h3><span class="step-number">4</span> Find your graphics card</h3>
+        <p>Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> to open Terminal.</p>
+        <p>Paste each command with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>. Press <kbd>Enter</kbd> to run it.</p>
+        <p>On Ubuntu, install the graphics check tool first.</p>
+        <div class="command"><pre tabindex="0"><code>sudo apt install inxi</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p>Run the graphics check on Mint or Ubuntu.</p>
+        <div class="command"><pre tabindex="0"><code>inxi -G</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p>If you see only Intel or AMD, skip the driver step after the download.</p>
+        <p>If you see NVIDIA, you need driver 555 or newer. This applies even if Intel or AMD also appears.</p>
+        <p>Cards older than Maxwell cannot use the required driver. The GTX 750 and GTX 900 series are Maxwell examples.</p>
+        <p>Ubuntu 26.04 is the safer choice for NVIDIA. On Mint 22 or Ubuntu 24.04, the game may freeze.</p>
+        <p>That freeze risk is untested on those systems. <a href="https://github.com/Mini004/bss-hub-linux/blob/main/GUIDE.md#1-what-this-bundle-does">See the graphics notes</a>.</p>
+        <p class="check"><strong>You should see:</strong> A line for each graphics card.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>If the graphics check command is missing, install the tool with the first command above and try again.</p>
+        </details>
+      </li>
+      <li id="download">
+        <h3><span class="step-number">5</span> Download and open the bundle</h3>
+        <p>Open a fresh Terminal. Paste each command on its own and wait for it to finish.</p>
+        <p>Download the bundle.</p>
+        <div class="command"><pre tabindex="0"><code>wget https://github.com/Mini004/bss-hub-linux/releases/latest/download/bss-hub-linux.tar.gz</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p>Unpack it.</p>
+        <div class="command"><pre tabindex="0"><code>tar -xzf bss-hub-linux.tar.gz</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p>Enter the new folder.</p>
+        <div class="command"><pre tabindex="0"><code>cd bss-hub-linux</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p>Run the rest of the bundle commands in this folder. After a restart, open Terminal and return here.</p>
+        <div class="command"><pre tabindex="0"><code>cd ~/bss-hub-linux</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p class="check"><strong>You should see:</strong> The terminal prompt now includes <code>bss-hub-linux</code>.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>If the download failed, check the internet connection. Delete the incomplete archive in your home folder and retry.</p>
+          <p>If the folder is missing, unpack the archive before trying to enter the folder again.</p>
+        </details>
+      </li>
+      <li>
+        <h3><span class="step-number">6</span> Prepare the NVIDIA driver</h3>
+        <p>Skip this step if your laptop has only Intel or AMD graphics.</p>
+        <p>From the bundle folder, run the driver tool.</p>
+        <div class="command"><pre tabindex="0"><code>sudo bash nvidia-driver.sh</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p>If Terminal asks for your Linux password, type it and press <kbd>Enter</kbd>. Your typing stays invisible.</p>
+        <p>With Secure Boot, the driver tool may ask you to choose a one-time password.</p>
+        <p>Restart when the tool finishes. If you see a blue MOK screen, choose <strong>Enroll MOK</strong>.</p>
+        <p>Choose <strong>Continue</strong>, then <strong>Yes</strong>. Enter the one-time password. Choose <strong>Reboot</strong>.</p>
+        <p>Open Terminal after signing in. Check the loaded driver.</p>
+        <div class="command"><pre tabindex="0"><code>cat /proc/driver/nvidia/version</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p class="check"><strong>You should see:</strong> NVIDIA driver 555 or newer.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>If Terminal cannot find the driver script, check that you unpacked the current release bundle.</p>
+          <p>If the tool says the matching graphics extension is missing, try again in a few days.</p>
+          <p>If it finds no suitable driver, <a href="#help">ask for help</a> before running the installer.</p>
+        </details>
+      </li>
+      <li>
+        <h3><span class="step-number">7</span> Install BSS Hub</h3>
+        <p><a href="#download">Return to the bundle folder</a> if you restarted. Run the installer.</p>
+        <div class="command"><pre tabindex="0"><code>sudo bash install.sh</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p>Type your Linux password if asked. The terminal shows nothing as you type it. Press <kbd>Enter</kbd>.</p>
+        <p>Lots of text is normal. Leave Terminal open.</p>
+        <p>One install took 6 minutes on a fast 24-thread PC. An old laptop can take an hour or more.</p>
+        <p class="check"><strong>You should see:</strong> A line starting with <strong>Ready: open</strong> near the end.</p>
+        <p>If the last line says <strong>REBOOT FIRST</strong>, restart before adding accounts.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>If it stops, read the last few lines. Fix the error it names.</p>
+          <p>Run the same install command again. It can reuse work from the first run.</p>
+          <p>If it stays stuck, check <code>/var/log/bss-debian-revo-install.log</code>. Early errors may appear only in Terminal.</p>
+        </details>
+      </li>
+      <li>
+        <h3><span class="step-number">8</span> Open the hub in Firefox</h3>
+        <p>On the Linux laptop, open <a class="url" href="http://localhost:8090">http://localhost:8090</a>.</p>
+        <p>Press <kbd>Ctrl</kbd>+<kbd>D</kbd> to bookmark it for next time.</p>
+        <p class="check"><strong>You should see:</strong> <strong>BSS Hub</strong> and two macro choices.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>Open the address on the laptop where you installed the hub. Check that the installer reached <strong>Ready: open</strong>.</p>
+        </details>
+      </li>
+      <li>
+        <h3><span class="step-number">9</span> Pick your macro</h3>
+        <p>For a first try, click <strong>Use Aurex</strong>. The hub downloads it for you.</p>
+        <p>For Revo, first download <code>RevolutionMacro.flatpak</code> from <a href="https://github.com/nosyliam/revolution-macro/releases/latest">Revolution Macro's releases</a>.</p>
+        <p>On the hub, select the file under <strong>Revo's .flatpak file</strong>. Click <strong>Use Revolution Macro</strong> to upload it.</p>
+        <p class="check"><strong>You should see:</strong> <strong>Macro: Aurex</strong> or <strong>Macro: Revolution Macro</strong> at the top.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>For Aurex, check the internet connection and click <strong>Use Aurex</strong> again.</p>
+          <p>For Revo, check that you selected its Linux <code>.flatpak</code> file.</p>
+        </details>
+      </li>
+      <li id="add-account">
+        <h3><span class="step-number">10</span> Add your first account</h3>
+        <p>Click <strong>+ Add Cordial account</strong> once.</p>
+        <p>The first setup can take a minute or longer. It may download graphics files.</p>
+        <p>Wait for the success message, even if a card appears sooner.</p>
+        <p class="check"><strong>You should see:</strong> A card and a message telling you to open its viewer and sign in.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>If the button is grey, pick a macro first.</p>
+          <p>If the hub reports low RAM, close other apps. Then try again.</p>
+        </details>
+      </li>
+      <li>
+        <h3><span class="step-number">11</span> Sign in to Roblox</h3>
+        <p>Click the picture on the account card. Its own screen opens in a new tab.</p>
+        <p>If a macro covers the screen, click <strong>Macro</strong> in the side panel.</p>
+        <p>Click the Roblox button in Cordial. Click <strong>Download Roblox</strong> if shown.</p>
+        <p>Close Roblox for that account on any other device or screen before you sign in here.</p>
+        <p class="check"><strong>You should see:</strong> Roblox is open and signed in on the account's screen.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>If the screen is blank, return to the hub. Click <strong>Rejoin</strong> and confirm to reopen Cordial.</p>
+          <p>If the card says <strong>session down</strong>, check for <strong>REBOOT FIRST</strong> in the installer output. Restart if it appears.</p>
+        </details>
+      </li>
+      <li>
+        <h3><span class="step-number">12</span> Join Bee Swarm</h3>
+        <p>Go back to the hub tab.</p>
+        <p>For a private server, click <strong>Server link</strong> on the card. Paste your private server link into the prompt.</p>
+        <p>Click <strong>Rejoin</strong>. Confirm the prompt and wait for Bee Swarm to load.</p>
+        <p class="check"><strong>You should see:</strong> Bee Swarm on the account's screen and <strong>in game</strong> on the card.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>Open the screen. Finish any Roblox sign-in or download, then click <strong>Rejoin</strong> again.</p>
+        </details>
+      </li>
+      <li>
+        <h3><span class="step-number">13</span> Start farming</h3>
+        <p>Click <strong>Start Aurex</strong> or <strong>Start Revo</strong> on the card.</p>
+        <p>Open the account's screen. Use <strong>Macro</strong> if the game covers the macro.</p>
+        <p>Set your move speed, hive slot and where to gather in the macro.</p>
+        <p>If you set a private <strong>Server link</strong>, put the same link in the macro's settings.</p>
+        <p>Click <strong>Start</strong> inside the macro. In Aurex, use <strong>Macro</strong> to bring the game back to the front.</p>
+        <p class="check"><strong>You should see:</strong> Your character starts the task you set up.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>If the macro window is stuck, click <strong>Restart Aurex</strong> or <strong>Restart Revo</strong> on the card.</p>
+          <p>Open the screen and click <strong>Start</strong> inside the macro again.</p>
+        </details>
+      </li>
+      <li>
+        <h3><span class="step-number">14</span> Add a second account</h3>
+        <p>Check the free RAM at the top of the hub. Keep the first account running while you check.</p>
+        <p>Repeat <a href="#add-account">steps 10 to 13</a> with a different Roblox account.</p>
+        <p class="check"><strong>You should see:</strong> Two cards with separate screens.</p>
+        <details>
+          <summary>It didn't work</summary>
+          <p>If the laptop slows down or a game closes, run fewer accounts.</p>
+        </details>
+      </li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="every-day">
+    <h2 id="every-day">Every day</h2>
+    <p>You can close Firefox while the laptop stays awake. The accounts keep running.</p>
+    <p>After a PC restart, the hub and account screens start by themselves.</p>
+    <p>The hub tries to reopen Roblox for Aurex accounts after their screens come back. For Revo, click <strong>Rejoin</strong>.</p>
+    <p>Open each macro from its card. Click <strong>Start</strong> in each macro to resume farming.</p>
+  </section>
+
+  <section aria-labelledby="disconnects">
+    <h2 id="disconnects">If it disconnects</h2>
+    <p>A running macro can spot a disconnect and open the private server link in its own settings.</p>
+    <p>For Aurex, the hub also tries after Roblox has been fully closed for about 30 seconds.</p>
+    <p>It tries the hub's <strong>Server link</strong> first. With no hub link, it uses Aurex's link or a public server.</p>
+    <p>For Revo, click <strong>Rejoin</strong> if the macro cannot recover. This uses the hub link or a public server.</p>
+    <p>The hub's <strong>Rejoin</strong> button restarts Roblox after the first download.</p>
+    <p>When the macro rejoins, a <code>privateServerLinkCode</code> or <code>linkCode</code> link can keep Roblox open.</p>
+    <p>A <code>share?code=</code> link restarts Roblox.</p>
+    <details>
+      <summary>It didn't work</summary>
+      <p>Auto-rejoin waits if less than 1.6 GB of RAM is free or it retried in the last three minutes.</p>
+      <p>Check the screen, then use <strong>Rejoin</strong> on the card if the game stays closed.</p>
+    </details>
+  </section>
+
+  <section aria-labelledby="update">
+    <h2 id="update">Update</h2>
+    <p>In your home folder, move the old bundle folder and archive out of the way.</p>
+    <p>Repeat the <a href="#download">download step</a>. Run this in the newly unpacked folder.</p>
+    <div class="command"><pre tabindex="0"><code>sudo bash install.sh</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+    <p>Your accounts, sign-ins, links and macro settings stay. Open the hub again when the installer finishes.</p>
+  </section>
+
+  <section aria-labelledby="remove">
+    <h2 id="remove">Remove everything</h2>
+    <p>This deletes the accounts the hub created and their local sign-ins and macro settings.</p>
+    <p>Open Terminal in the bundle folder. Run the uninstall command.</p>
+    <div class="command"><pre tabindex="0"><code>sudo bash uninstall.sh</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+    <p>Type <code>REMOVE</code> at the prompt. After it says <strong>BSS removed</strong>, delete the unpacked folder and download yourself.</p>
+    <p>If you installed the NVIDIA driver separately, it stays on the PC.</p>
+  </section>
+
+  <section aria-labelledby="help">
+    <h2 id="help">Ask for help</h2>
+    <p>Include the <a href="#graphics">graphics check output</a> and the last 30 lines of <code>/var/log/bss-debian-revo-install.log</code>.</p>
+    <p>In your file manager, press <kbd>Ctrl</kbd>+<kbd>L</kbd>. Paste the log path and press <kbd>Enter</kbd>.</p>
+    <p>If there is no log yet, use the last lines from Terminal.</p>
+    <p>Add a screenshot of the problem. Remove sign-in details, account names and private information before posting.</p>
+    <p>Never share cookies, private server links or home folders.</p>
+    <p><a href="https://github.com/Mini004/bss-hub-linux/issues">Report the problem on GitHub Issues</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>BSS Hub for Linux · <a href="https://github.com/Mini004/bss-hub-linux/blob/main/LICENSE">GPL-3.0</a> · <a href="https://github.com/Mini004/bss-hub-linux">Source on GitHub</a></span>
+    <span>Not affiliated with Roblox, Onett, Aurex, Revolution Macro or Cordial.</span>
+  </div>
+</footer>
+<div id="copy-status" class="sr-only" role="status"></div>
+<script>
+  const copyStatus = document.getElementById('copy-status');
+  for (const command of document.querySelectorAll('.command')) {
+    const code = command.querySelector('code');
+    const button = command.querySelector('button');
+    let reset;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        button.textContent = 'Copied';
+        copyStatus.textContent = 'Command copied.';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = 'Copy manually';
+        copyStatus.textContent = 'Command selected. Copy it manually.';
+      }
+      clearTimeout(reset);
+      reset = setTimeout(() => {
+        button.textContent = 'Copy';
+        copyStatus.textContent = '';
+      }, 2400);
+    });
+  }
+</script>
+</body>
+</html>

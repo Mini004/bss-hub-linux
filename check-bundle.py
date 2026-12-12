@@ -75,7 +75,7 @@ for path in sorted(ROOT.rglob('*')):
         if not args.skip_shell:
             subprocess.run([bash, '-n', str(path)], check=True)
         shells.append(path)
-    if path.suffix == '.py':
+    if path.suffix == '.py' or data.startswith(b'#!/usr/bin/python3'):
         compile(data, str(path), 'exec')
 print(f'bash -n: {"SKIPPED" if args.skip_shell else "PASS"} ({len(shells)} scripts); Python syntax: PASS')
 shellcheck = shutil.which('shellcheck')
@@ -92,10 +92,11 @@ for path in list((ROOT/'server').rglob('*')) + list((ROOT/'source').rglob('*.rs'
     if not path.is_file() or path.suffix == '.png':
         continue
     text = path.read_text(encoding='utf8')
-    for name in (n.rstrip('.') for n in re.findall(r'/usr/local/lib/bss/([a-z][a-z0-9.-]*)', text)):
-        if name in {'revo-bin', 'wlroots'}:
+    # nested too (aurex/aurex-ctl); a bare folder name (lib=/usr/local/lib/bss/aurex) must exist as one
+    for name in (n.rstrip('.') for n in re.findall(r'/usr/local/lib/bss/([a-z][a-z0-9.-]*(?:/[a-z][a-z0-9.-]*)*)', text)):
+        if name.split('/')[0] in {'revo-bin', 'wlroots'}:
             continue
-        if not (ROOT/'server'/name).is_file():
+        if not (ROOT/'server'/name).exists():
             missing.add(name)
 assert not missing, f'Missing helpers: {sorted(missing)}'
 assert all((ROOT/'source/bss-macro/crates'/c/'Cargo.toml').is_file() for c in ('hub','ctl','wl','vision','path'))

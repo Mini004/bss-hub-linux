@@ -73,12 +73,10 @@ if [ -e /dev/dri/renderD128 ]; then
   # "Invalid stride (3200)" and VNC shows only grey. The Vulkan renderer captures correctly.
   RENDER="Environment=WLR_RENDERER=vulkan
 Environment=WLR_RENDER_DRM_DEVICE=/dev/dri/renderD128"
-  SWAY_ARGS=" --unsupported-gpu"
   WHAT="GPU: Vulkan renderer on the render node"
 else
   # No render node: keep the original software-compositor fallback.
   RENDER="Environment=WLR_RENDERER=pixman"
-  SWAY_ARGS=""
   WHAT="no DRM device: pixman renderer"
 fi
 cat > "$H/.config/systemd/user/bss-sway.service" <<EOF
@@ -91,7 +89,7 @@ $WLROOTS_ENV
 $RENDER
 Environment=WLR_LIBINPUT_NO_DEVICES=1
 Environment=WLR_HEADLESS_OUTPUTS=1
-ExecStart=/usr/bin/sway$SWAY_ARGS
+ExecStart=/usr/bin/sway --unsupported-gpu
 Restart=on-failure
 
 [Install]
@@ -103,6 +101,15 @@ for _ in $(seq 1 30); do systemctl --user -M "$U@" is-system-running >/dev/null 
 systemctl --user -M "$U@" daemon-reload
 systemctl --user -M "$U@" enable bss-sway.service >/dev/null 2>&1
 systemctl --user -M "$U@" restart bss-sway.service
-for _ in $(seq 1 20); do ss -ltn | grep -q "127.0.0.1:$WEB " && break; sleep 0.5; done
+web_up() { for _ in $(seq 1 20); do ss -ltn | grep -q "127.0.0.1:$WEB " && return; sleep 0.5; done; return 1; }
+if ! web_up && [ -e /dev/dri/renderD128 ]; then
+  # Old Intel and AMD chips have no Vulkan that sway can use
+  echo "Vulkan screen did not start for $U: trying OpenGL" >&2
+  sed -i 's/WLR_RENDERER=vulkan/WLR_RENDERER=gles2/' "$H/.config/systemd/user/bss-sway.service"
+  systemctl --user -M "$U@" daemon-reload
+  systemctl --user -M "$U@" reset-failed bss-sway.service 2>/dev/null || true
+  systemctl --user -M "$U@" restart bss-sway.service
+  web_up || true
+fi
 echo "instance $N: user $U (uid $uid), sway $(systemctl --user -M "$U@" is-active bss-sway.service), groups: $(id -nG "$U")"
 ss -ltn | grep -E "127.0.0.1:($VNC|$WEB) " || echo "wayvnc/noVNC not listening yet"

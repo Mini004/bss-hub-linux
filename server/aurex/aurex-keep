@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# aurex-keep (installed /usr/local/lib/bss/aurex/aurex-keep, unit aurex-keep.service, root): when an
+# Aurex alt's Roblox is closed (its game.service gone at two checks in a row, ~30 s), join it again
+# into its own private server (aurex-ctl join: the hub's Server link, else Aurex's). Left alone: an
+# alt stopped from the hub (/run/aurex-stopped-N, until Rejoin), one whose session is down, one
+# already joining (aurex-join), and one rejoined in the last 3 minutes. Roblox left open in its
+# menu is not "closed" (Aurex's own recovery is for that).
+set -u
+declare -A gone last
+while sleep 15; do
+  for f in /etc/bss/aurex-*; do
+    [ -e "$f" ] || continue
+    n=${f##*-}
+    uid=$(id -u "bss$n" 2>/dev/null) || continue
+    # .ready: account-new is done. Before that Aurex may still be downloading, and a join here would start
+    # Roblox too early (2026-12-12).
+    if [ ! -e "/var/lib/bss/debian-revo/accounts/bss$n.ready" ] || [ -e "/run/aurex-stopped-$n" ] || ! systemctl -q is-active "user@$uid.service" \
+      || systemctl --user -M "bss$n@" -q is-active game.service aurex-join.service 2>/dev/null; then
+      gone[$n]=0
+      continue
+    fi
+    gone[$n]=$(( ${gone[$n]:-0} + 1 ))
+    [ "${gone[$n]}" -ge 2 ] && [ $(( $(date +%s) - ${last[$n]:-0} )) -ge 180 ] || continue
+    if [ "$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)" -lt 1600000 ]; then
+      echo "alt $n: Roblox closed, not rejoining: under 1.6 GB RAM available"
+      continue
+    fi
+    gone[$n]=0 last[$n]=$(date +%s)
+    echo "alt $n: Roblox closed: $(/usr/local/lib/bss/bss-ctl join "$n" 2>&1)"
+  done
+done

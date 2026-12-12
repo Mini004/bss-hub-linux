@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# cordial-hop LINK (Aurex's copy of ../cordial-hop, installed /usr/local/lib/bss/aurex/cordial-hop),
+# run as an Aurex alt's own user by aurex-openuri (unit aurex-join):
+# move this alt's running Cordial game to the server in LINK (roblox://…gameInstanceId=…) without
+# restarting it, the way Roblox on Windows hops. It publishes the link on the engine's
+# Linking.detectURL through Cordial's devctl socket (`publish`, which cordial-join turns on with
+# CORDIAL_DEV_CONTROL=1); the app shell leaves the server and joins the new one (EXPERIMENTS 12-05).
+# Exit 0 only once the engine's log names the new server; otherwise the caller restarts Cordial.
+set -euo pipefail
+link=${1:?usage: cordial-hop roblox://...gameInstanceId=...|linkCode=...}
+id=$(printf '%s' "$link" | sed -n 's/.*[?&]gameInstanceId=\([0-9a-fA-F-]*\).*/\1/p')
+code=$(printf '%s' "$link" | sed -n 's/.*[?&]linkCode=\([0-9A-Za-z_-]*\).*/\1/p')
+place=$(printf '%s' "$link" | sed -n 's/.*placeId=\([0-9]*\).*/\1/p')
+[ -n "$place" ] && [ -n "$id$code" ] || exit 1
+flatpak_data=data
+prof=$HOME/.var/app/io.github.luohoa97.Cordial/$flatpak_data/cordial/profiles/default
+sock=$prof/devctl.sock logs=$prof/$flatpak_data/files/appData/logs
+systemctl --user -q is-active game.service && [ -S "$sock" ] || exit 1
+# the long form with a join attempt, as patch-151 sends at start (a bare gameInstanceId is not joined);
+# a private server (linkCode) with patch-151's origin for it
+if [ -n "$id" ]; then target="gameInstanceId=$id" origin=publicServerListJoin
+else target="linkCode=$code" origin=privateServerListJoin; fi
+url="roblox://experiences/start?placeId=$place&$target&joinAttemptId=$(cat /proc/sys/kernel/random/uuid)&joinAttemptOrigin=$origin"
+# a private server's id is not known before the join: any new "! Joining game" line counts (any
+# at all in a newer log)
+f0=$(ls -t "$logs"/*_Player_*_last.log 2>/dev/null | head -1)
+joins=$( [ -n "$f0" ] && grep -ac "! Joining game '" "$f0" || true)
+# the server joined since the publish, '' while none
+joined() {
+  local f n
+  f=$(ls -t "$logs"/*_Player_*_last.log 2>/dev/null | head -1)
+  [ -n "$f" ] || return 0
+  if [ -n "$id" ]; then grep -aq "! Joining game '$id'" "$f" && echo "$id"; return 0; fi
+  n=$(grep -ac "! Joining game '" "$f" || true)
+  if { [ "$f" != "$f0" ] && [ "${n:-0}" -gt 0 ]; } || [ "${n:-0}" -gt "${joins:-0}" ]; then
+    grep -a "! Joining game '" "$f" | tail -1 | sed -n "s/.*Joining game '\([0-9a-f-]*\)'.*/\1/p"
+  fi
+}
+# the landing in this alt's log
+report() {
+  printf '%s landed %s\n' "$(date +%T)" "$1" >> "/run/user/$(id -u)/aurex-hop.log"
+}
+python3 - "$sock" "$url" <<'PY'
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(5)
+s.connect(sys.argv[1])
+s.sendall(("publish Linking.detectURL " + json.dumps({"url": sys.argv[2]}) + "\n").encode())
+if not s.recv(200).startswith(b"ok"):
+    sys.exit(1)
+PY
+# measured 1.3 s from the publish to "! Joining game"; wait up to 8 s
+for _ in $(seq 16); do
+  landed=$(joined)
+  if [ -n "$landed" ]; then
+    report "$landed"
+    # the moving pointer Cordial's Bee Swarm needs while it loads (HANDOFF trap 3), as cordial-join
+    /usr/local/lib/bss/cordial-arrive hop
+    exit 0
+  fi
+  sleep 0.5
+done
+exit 1

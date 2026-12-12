@@ -13,7 +13,8 @@ if [ -e "$STATE/cordial-patch.sha256" ] && [ "$(cat "$STATE/cordial-patch.sha256
     && flatpak info --system "$app//master" >/dev/null 2>&1; then
   echo 'Cordial 0.34.2 + patch-151 already installed.'; exit 0
 fi
-as_build() { sudo -H -u bssbuild "$@"; }
+# env: Flatpak refuses --user when sudo runs it directly (Mint 22, Ubuntu 24.04)
+as_build() { sudo -H -u bssbuild env "$@"; }
 if [ ! -d "$W/.git" ]; then
   as_build git clone --depth 1 --branch v0.34.2 --recurse-submodules --shallow-submodules https://github.com/luohoa97/cordial.git "$W"
 fi

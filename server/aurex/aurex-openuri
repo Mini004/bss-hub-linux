@@ -1,0 +1,84 @@
+#!/usr/bin/python3
+# aurex-openuri (installed /usr/local/lib/bss/aurex/aurex-openuri): the desktop portal's OpenURI, and
+# nothing else, on an Aurex alt's session bus. aurex-setup's D-Bus service file
+# (~/.local/share/dbus-1/services, read before the system's) makes it org.freedesktop.portal.Desktop
+# there instead of xdg-desktop-portal, which on this server has no OpenURI (1.21 exports it only with
+# an AppChooser backend; only wlr is installed) - so Aurex, which joins with Qt's openUrl, never
+# joined anything (12-11). A Bee Swarm roblox:// link moves this alt's Cordial into it (job(): in
+# place, else a restart; unit aurex-join: a join already running drops repeats); anything else is
+# refused.
+import os
+import re
+import subprocess
+import sys
+import time
+
+from gi.repository import Gio, GLib
+
+BEE = r"placeId=1537690962(?:&(?:linkCode|gameInstanceId)=[A-Za-z0-9_-]{1,64})?"
+LINK = re.compile(
+    rf"^roblox://(?:{BEE}|experiences/start\?{BEE}"
+    r"|navigation/share_links\?code=[A-Za-z0-9_-]{8,64}&type=Server|userId=[1-9][0-9]{0,15})$"
+)
+assert LINK.match("roblox://placeId=1537690962&linkCode=ab-C_0")
+assert not LINK.match("roblox://placeId=1537690962&linkCode=x;rm -rf ~")
+assert not LINK.match("https://example.com/")
+
+def note(what, uri):
+    """One line in $XDG_RUNTIME_DIR/aurex-openuri.log (the journal keeps an alt's lines a minute or so);
+    private server codes masked."""
+    uri = re.sub(r"((?:linkCode|code)=)[A-Za-z0-9_-]+", r"\1...", uri)
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "aurex-openuri.log")
+    with open(path, "a") as f:
+        f.write(f"{time.strftime('%H:%M:%S')} {what} {uri}\n")
+
+
+def plain(uri):
+    """aurex-qurl.so has Qt carry Aurex's "roblox://X" as "roblox:X" (Qt refuses the first): back."""
+    return "roblox://" + uri[7:] if uri.startswith("roblox:") and not uri.startswith("roblox://") else uri
+
+
+assert plain("roblox:placeId=1537690962") == "roblox://placeId=1537690962" == plain("roblox://placeId=1537690962")
+
+HOP = '/usr/local/lib/bss/aurex/cordial-hop "$1" || exec /usr/local/lib/bss/aurex/cordial-join "$1"'
+
+
+def job(uri):
+    """As Sober does, a running game joins a private server or a server id in place (cordial-hop,
+    Revo's in-place hop; it exits 1 when no game runs): Aurex's rejoin from Roblox's home screen
+    expects the same window to join. Otherwise, or if the hop fails, Cordial (re)starts into it."""
+    if "linkCode=" in uri or "gameInstanceId=" in uri:
+        return ["/bin/sh", "-c", HOP, "sh", uri]
+    return ["/usr/local/lib/bss/aurex/cordial-join", uri]
+
+
+assert job("roblox://placeId=1537690962")[0].endswith("/cordial-join")
+assert job("roblox://placeId=1537690962&gameInstanceId=a-1")[-1].endswith("gameInstanceId=a-1")
+
+NODE = Gio.DBusNodeInfo.new_for_xml("""<node><interface name="org.freedesktop.portal.OpenURI">
+  <method name="OpenURI"><arg type="s" direction="in"/><arg type="s" direction="in"/>
+    <arg type="a{sv}" direction="in"/><arg type="o" direction="out"/></method>
+  <property name="version" type="u" access="read"/></interface></node>""")
+
+
+def call(_conn, _sender, _path, _iface, method, params, inv):
+    if method != "OpenURI":
+        return inv.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", method)
+    uri = plain(params.unpack()[1])
+    note("joining" if LINK.match(uri) else "refused", uri)
+    if not LINK.match(uri):
+        return inv.return_dbus_error("org.freedesktop.portal.Error.NotAllowed", "only Bee Swarm roblox:// links")
+    subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--unit=aurex-join", *job(uri)], check=False)
+    inv.return_value(GLib.Variant("(o)", ("/org/freedesktop/portal/desktop/request/bss/open",)))
+
+
+def prop(*_):
+    return GLib.Variant("u", 4)
+
+
+loop = GLib.MainLoop()
+Gio.bus_own_name(
+    Gio.BusType.SESSION, "org.freedesktop.portal.Desktop", Gio.BusNameOwnerFlags.NONE,
+    lambda conn, _name: conn.register_object("/org/freedesktop/portal/desktop", NODE.interfaces[0], call, prop, None),
+    None, lambda *_: (print("aurex-openuri: name taken", file=sys.stderr), loop.quit()))
+loop.run()

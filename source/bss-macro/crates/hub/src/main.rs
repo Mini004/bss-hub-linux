@@ -1,12 +1,15 @@
 //! bss-hub: a light viewer for every alt.
 //!   GET  /                       the page: one live thumbnail per alt; a click opens its viewer
 //!   GET  /api/instances          status JSON (client running, its memory, the host)
-//!   POST /api/instances/{n}/{v}  join | stop | restart | revo (restart its Revo) via `bss-ctl`
+//!   POST /api/instances/{n}/{v}  join | stop | restart | revo (restart its macro) via `bss-ctl`
 //!                                (needs header `X-BSS: 1`, so other websites can't trigger it)
 //!   GET|POST /api/instances/{n}/server-link   the alt's private server link, write-only
 //!   GET  /api/link/{n}           the alt's own link for the Copy link button
 //!                                (needs `X-BSS: 1`: another site's page cannot read it)
-//!   POST /api/accounts           add an account slot (`account-new`)
+//!   POST /api/accounts           add an account slot (`account-new`) with the picked macro
+//!   GET  /api/macro              which macro new accounts get (`macro-pick status`)
+//!   POST /api/macro/{m}          pick it: aurex (downloaded), revo, or revo-bundle (the body is Revo's
+//!                                Flatpak, streamed to `macro-pick revo-bundle`; needs `X-BSS: 1`)
 //!   GET  /thumb/{n}              live JPEG thumbnail (screencopy via `bssctl thumb`; creates no input devices)
 //!   WS   /vnc/{n}                WebSocket <-> wayvnc bridge for noVNC (replaces websockify)
 //!   GET  /novnc/...              noVNC from /usr/local/share/bss/novnc
@@ -16,7 +19,7 @@
 //! Listens on 127.0.0.1:8090 by default (BSS_HUB_LISTEN). Reach it through http://localhost:8090.
 
 use anyhow::{anyhow, bail, Context, Result};
-use axum::body::Bytes;
+use axum::body::{Body, Bytes};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -36,12 +39,13 @@ use tokio::sync::Mutex;
 use tower_http::services::ServeDir;
 
 const CTL: &str = "/usr/local/lib/bss/bss-ctl";
-const BSSCTL: &str = "/usr/local/bin/bssctl";
+const PICK: &str = "/usr/local/lib/bss/macro-pick";
+/// An uploaded Revo Flatpak's limit, as macro-pick's (Revo 2026-12 is about 50 MB)
+const BUNDLE_MAX: usize = 300 * 1024 * 1024;
 
 #[derive(Clone)]
 struct Instance {
     n: u32,
-    user: String,
     uid: u32,
     runtime: String,
     label: String,
@@ -55,6 +59,7 @@ struct Thumb {
 
 struct App {
     account_add: Mutex<()>,
+    macro_pick: Mutex<()>,
     thumbs: Mutex<HashMap<u32, Arc<Mutex<Option<Thumb>>>>>,
 }
 
@@ -73,7 +78,7 @@ fn discover() -> Vec<Instance> {
             let uid: u32 = f.get(2)?.parse().ok()?;
             let runtime = std::fs::read_to_string(format!("/etc/bss/runtime-{n}")).map(|s| s.trim().to_string()).unwrap_or_else(|_| "sober".into());
             let label = std::fs::read_to_string(format!("/etc/bss/label-{n}")).map(|s| s.trim().to_string()).unwrap_or_else(|_| format!("Alt {n}"));
-            Some(Instance { n, user: f[0].to_string(), uid, runtime, label })
+            Some(Instance { n, uid, runtime, label })
         })
         .collect();
     v.sort_by_key(|i| i.n);
@@ -146,15 +151,22 @@ async fn list(State(app): State<Arc<App>>) -> Json<Value> {
     for inst in &discover() {
         let (client, mem_mb) = client_status(inst.uid);
         let vnc = port_open(5899 + inst.n as u16).await;
-        // Revo's Flatpak runs in its own scope in the alt's app.slice, like the game's
+        // the alt's macro (aurex-setup marks Aurex alts; else Revo) runs in its own Flatpak scope in the
+        // alt's app.slice, like the game's (Aurex's app id is still app.renova.desktop)
+        let (macro_name, scope) = if std::path::Path::new(&format!("/etc/bss/aurex-{}", inst.n)).exists() {
+            ("Aurex", "app-flatpak-app.renova.")
+        } else {
+            ("Revo", "app-flatpak-com.revolutionmacro.")
+        };
         let revo_running = std::fs::read_dir(format!("/sys/fs/cgroup/user.slice/user-{0}.slice/user@{0}.service/app.slice", inst.uid))
-            .is_ok_and(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().starts_with("app-flatpak-com.revolutionmacro.")));
+            .is_ok_and(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().starts_with(scope)));
         // try_lock: a thumbnail being taken (up to 10 s) must not hold up the list
         let screen = slots.get(&inst.n).and_then(|s| s.try_lock().ok().and_then(|t| t.as_ref().map(|t| t.info.clone())));
         out.push(json!({
             "n": inst.n, "label": inst.label, "runtime": inst.runtime,
             "session_up": vnc, "client_running": client, "client_mem_mb": mem_mb, "screen": screen,
-            "revo": std::path::Path::new(&format!("/usr/local/sbin/revo-alt{}", inst.n)).exists(), "revo_running": revo_running,
+            "revo": std::path::Path::new(&format!("/usr/local/sbin/{}-alt{}", macro_name.to_lowercase(), inst.n)).exists(),
+            "revo_running": revo_running, "macro": macro_name,
         }));
     }
     Json(json!({ "host": host().await, "instances": out }))
@@ -162,19 +174,8 @@ async fn list(State(app): State<Arc<App>>) -> Json<Value> {
 
 // ------------------------------------------------------------------ thumbnails
 
-/// `sudo -u bssN env ... timeout bssctl ARGS`: ended by `timeout` running as the alt, inside the
-/// sudo. A limit on our side cannot do that: killing sudo leaves bssctl behind as an orphan in the
-/// hub's cgroup (2026-11-25: 1843 of them piled up while the alts' captures were stuck).
-fn as_alt_within(inst: &Instance, secs: u32, args: &[&str]) -> Command {
-    let mut c = Command::new("sudo");
-    c.args(["-n", "-u", &inst.user, "env", &format!("XDG_RUNTIME_DIR=/run/user/{}", inst.uid), "WAYLAND_DISPLAY=wayland-1"]);
-    c.args(["timeout", "-k", "2", &secs.to_string(), BSSCTL]);
-    c.args(args);
-    c
-}
-
 async fn fetch_thumb(inst: &Instance) -> Result<(Bytes, Value)> {
-    let out = as_alt_within(inst, 10, &["thumb", "4"]).output().await.context("running bssctl thumb")?;
+    let out = Command::new("sudo").args(["-n", CTL, "thumb", &inst.n.to_string()]).output().await.context("running bssctl thumb")?;
     if !out.status.success() {
         bail!("bssctl thumb: {}", String::from_utf8_lossy(&out.stderr).trim());
     }
@@ -218,6 +219,56 @@ async fn add_account(State(app): State<Arc<App>>, headers: HeaderMap) -> Respons
     let Ok(_guard) = app.account_add.try_lock() else { return (StatusCode::CONFLICT, "An account is already being added").into_response() };
     match Command::new("sudo").args(["-n", "/usr/local/lib/bss/account-new"]).output().await {
         Ok(o) if o.status.success() => Json(serde_json::from_slice::<Value>(&o.stdout).unwrap_or(json!({}))).into_response(),
+        Ok(o) => (StatusCode::BAD_REQUEST, String::from_utf8_lossy(&o.stderr).trim().to_string()).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+/// Which macro new accounts get: `macro-pick status` as JSON.
+async fn macro_status() -> Response {
+    match Command::new("sudo").args(["-n", PICK, "status"]).output().await {
+        Ok(o) if o.status.success() => Json(serde_json::from_slice::<Value>(&o.stdout).unwrap_or(json!({}))).into_response(),
+        Ok(o) => (StatusCode::INTERNAL_SERVER_ERROR, String::from_utf8_lossy(&o.stderr).trim().to_string()).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+/// The page's macro picker: `macro-pick aurex|revo`, or `revo-bundle SIZE` with the uploaded Flatpak
+/// streamed to its stdin (never held whole: the hub's memory limit is 200 MB). SIZE is the upload's
+/// Content-Length: macro-pick stores nothing unless exactly that much arrived.
+async fn macro_pick(State(app): State<Arc<App>>, Path(name): Path<String>, headers: HeaderMap, body: Body) -> Response {
+    if !guarded(&headers) {
+        return (StatusCode::FORBIDDEN, "missing X-BSS header").into_response();
+    }
+    if !["aurex", "revo", "revo-bundle"].contains(&name.as_str()) {
+        return (StatusCode::BAD_REQUEST, "macros: aurex, revo, revo-bundle").into_response();
+    }
+    let size = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+    if name == "revo-bundle" && !(1..=BUNDLE_MAX).contains(&size) {
+        return (StatusCode::BAD_REQUEST, "Pick Revolution Macro's Linux Flatpak (up to 300 MB).").into_response();
+    }
+    let Ok(_guard) = app.macro_pick.try_lock() else { return (StatusCode::CONFLICT, "A macro is already being set up").into_response() };
+    let size_arg = size.to_string();
+    let args: &[&str] = if name == "revo-bundle" { &["-n", PICK, "revo-bundle", &size_arg] } else { &["-n", PICK, &name] };
+    let child = Command::new("sudo").args(args)
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+    let mut child = match child {
+        Ok(c) => c,
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    };
+    // a broken upload, or one longer than it said, ends here: macro-pick then has the wrong size
+    if let (true, Some(mut stdin)) = (name == "revo-bundle", child.stdin.take()) {
+        let mut stream = body.into_data_stream();
+        let mut total = 0usize;
+        while let Some(Ok(chunk)) = stream.next().await {
+            total += chunk.len();
+            if total > size || stdin.write_all(&chunk).await.is_err() {
+                break;
+            }
+        }
+    }
+    match child.wait_with_output().await {
+        Ok(o) if o.status.success() => (StatusCode::OK, String::from_utf8_lossy(&o.stdout).trim().to_string()).into_response(),
         Ok(o) => (StatusCode::BAD_REQUEST, String::from_utf8_lossy(&o.stderr).trim().to_string()).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
@@ -358,11 +409,13 @@ async fn index() -> impl IntoResponse {
 #[tokio::main]
 async fn main() -> Result<()> {
     let listen = std::env::var("BSS_HUB_LISTEN").unwrap_or_else(|_| "127.0.0.1:8090".into());
-    let app = Arc::new(App { account_add: Mutex::new(()), thumbs: Mutex::new(HashMap::new()) });
+    let app = Arc::new(App { account_add: Mutex::new(()), macro_pick: Mutex::new(()), thumbs: Mutex::new(HashMap::new()) });
     let router = Router::new()
         .route("/", get(index))
         .route("/api/instances", get(list))
         .route("/api/accounts", post(add_account))
+        .route("/api/macro", get(macro_status))
+        .route("/api/macro/{name}", post(macro_pick))
         .route("/api/instances/{n}/{verb}", post(action))
         .route("/api/instances/{n}/server-link", get(link_get).post(link_set))
         .route("/api/link/{n}", get(link_copy))

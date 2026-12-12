@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# macro-pick VERB (installed /usr/local/lib/bss/macro-pick, run as root by the hub through sudo): which
+# macro new accounts get, chosen on the hub page. /etc/bss/macro = aurex | revo. Accounts made before a
+# change keep their macro.
+#   get          the picked macro's name (empty: none yet)
+#   status       one JSON line: {"macro":"aurex"|"revo"|"","aurex_bundle":bool,"revo_bundle":bool}
+#   aurex        download Aurex's Linux Flatpak (GPL-3.0, github.com/fenixJK/Aurex) with its published
+#                SHA-256, then pick Aurex
+#   revo         pick Revolution Macro, whose Flatpak is already at /var/lib/bss/RevolutionMacro.flatpak
+#   revo-bundle SIZE  read Revo's Flatpak from stdin (the page's upload), check it is SIZE bytes and a
+#                Flatpak bundle, store it, pick Revo
+set -euo pipefail
+aurex_url=https://github.com/fenixJK/Aurex/releases/download/v0.5.2/Aurex-0.5.2-Linux-x64.flatpak
+aurex_sha=477c1bd7d90885af75d61418a5e7c54528ba68848eb6764a1e955176879f576a
+aurex=/var/lib/bss/aurex/Aurex.flatpak revo=/var/lib/bss/RevolutionMacro.flatpak
+chosen() {  # a v0.4 install has Revo's bundle and no choice file: that is Revo
+  if [ -r /etc/bss/macro ]; then cat /etc/bss/macro; elif [ -r "$revo" ]; then echo revo; fi
+}
+pick() { install -d -m 755 /etc/bss; printf '%s\n' "$1" > /etc/bss/macro; }
+is_flatpak() { cmp -s -n 8 "$1" <(printf 'flatpak\0'); }  # every Flatpak bundle starts so
+case "${1:-}" in
+  get) chosen ;;
+  status)
+    b() { [ -s "$1" ] && echo true || echo false; }
+    printf '{"macro":"%s","aurex_bundle":%s,"revo_bundle":%s}\n' "$(chosen)" "$(b "$aurex")" "$(b "$revo")" ;;
+  aurex)
+    if ! printf '%s  %s\n' "$aurex_sha" "$aurex" | sha256sum -c --quiet >/dev/null 2>&1; then
+      install -d -m 755 /var/lib/bss/aurex
+      tmp=$(mktemp /var/lib/bss/aurex/.download.XXXXXX)
+      trap 'rm -f "$tmp"' EXIT
+      curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --max-time 600 -o "$tmp" "$aurex_url" \
+        || { echo 'Could not download Aurex from GitHub; check the internet connection and try again.' >&2; exit 1; }
+      printf '%s  %s\n' "$aurex_sha" "$tmp" | sha256sum -c --quiet >/dev/null 2>&1 \
+        || { echo 'The Aurex download did not match its published checksum; nothing was changed.' >&2; exit 1; }
+      chmod 644 "$tmp"
+      mv -f "$tmp" "$aurex"
+    fi
+    pick aurex
+    echo 'Aurex picked: new accounts get Aurex.' ;;
+  revo)
+    [ -s "$revo" ] || { echo 'Upload Revolution Macro'"'"'s Linux Flatpak first.' >&2; exit 1; }
+    pick revo
+    echo 'Revolution Macro picked: new accounts get Revo.' ;;
+  revo-bundle)
+    want=${2:-}
+    [[ "$want" =~ ^[1-9][0-9]{0,9}$ ]] || { echo 'usage: macro-pick revo-bundle SIZE' >&2; exit 2; }
+    install -d -m 755 /var/lib/bss
+    tmp=$(mktemp /var/lib/bss/.revo-upload.XXXXXX)
+    trap 'rm -f "$tmp"' EXIT
+    max=$((300 * 1024 * 1024))
+    head -c $((max + 1)) > "$tmp"
+    size=$(stat -c %s "$tmp")
+    [ "$size" -le "$max" ] || { echo 'That file is over 300 MB: not a Revolution Macro Flatpak.' >&2; exit 1; }
+    [ "$size" = "$want" ] || { echo 'The upload broke off before the whole file arrived; nothing was changed. Try again.' >&2; exit 1; }
+    is_flatpak "$tmp" || { echo 'That file is not a Flatpak bundle (.flatpak). Pick the Linux download of Revolution Macro.' >&2; exit 1; }
+    chmod 644 "$tmp"
+    mv -f "$tmp" "$revo"
+    pick revo
+    echo "Revolution Macro stored ($((size / 1024 / 1024)) MB) and picked: new accounts get Revo." ;;
+  *) echo 'usage: macro-pick get|status|aurex|revo|revo-bundle SIZE' >&2; exit 2 ;;
+esac

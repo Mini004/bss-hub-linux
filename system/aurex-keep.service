@@ -1,0 +1,12 @@
+# Rejoins an Aurex alt's own private server when its Roblox is closed (server/aurex/aurex-keep).
+[Unit]
+Description=Aurex alts: rejoin their private server when Roblox is closed (aurex-keep)
+After=bss-hub.service
+
+[Service]
+ExecStart=/usr/local/lib/bss/aurex/aurex-keep
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

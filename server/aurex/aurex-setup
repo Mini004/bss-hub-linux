@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# aurex-setup N (installed /usr/local/lib/bss/aurex/aurex-setup, run as root): set alt N up for Aurex
+# (github.com/fenixJK/Aurex, GPL-3.0, X11 only), the way revo-setup does for Revo. account-new runs it
+# for every new account while Aurex is the picked macro (macro-pick). Marks /etc/bss/aurex-N, which
+# bss-ctl, the hub and aurex-keep read. Idempotent; uninstall.sh removes it all.
+#   - Aurex installed `--user` for bssN from /var/lib/bss/aurex/Aurex.flatpak, on X11 only: Aurex
+#     refuses to start when WAYLAND_DISPLAY is set or XDG_SESSION_TYPE=wayland (src/platform/linux.cpp)
+#   - Cordial on Xwayland with Sober's window class (sober-window): Aurex binds only WM_CLASS
+#     sober / org.vinegarhq.sober; its roblox:// links (Qt openUrl -> OpenURI) go to cordial-join
+#     through aurex-openuri
+#   - the alt's sway: Xwayland on, game fullscreen, Ctrl+Alt+Backspace/Del put Aurex over the game
+set -euo pipefail
+n=${1:?usage: aurex-setup N}
+[[ "$n" =~ ^[0-9]{1,2}$ ]] || { echo "instance must be a number" >&2; exit 2; }
+u=bss$n
+id "$u" >/dev/null 2>&1 || { echo "no such instance: $u (instance-new.sh first)" >&2; exit 2; }
+uid=$(id -u "$u") h=$(getent passwd "$u" | cut -d: -f6)
+# the line revo-setup adds, not /usr/local/sbin/revo-alt1: install.sh puts that on every PC
+! grep -qs "revo-alt$n toggle" "$h/.config/sway/config" || { echo "alt $n already has Revolution Macro" >&2; exit 2; }
+lib=/usr/local/lib/bss/aurex bundle=/var/lib/bss/aurex/Aurex.flatpak cordial=io.github.luohoa97.Cordial
+# env: Flatpak refuses --user when sudo runs it directly (Mint 22, Ubuntu 24.04)
+as_user() { sudo -u "$u" env XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"; }
+
+echo cordial > "/etc/bss/runtime-$n"
+echo "Aurex (aurex-setup)" > "/etc/bss/aurex-$n"
+[ -e "/etc/bss/label-$n" ] || echo "Aurex $n" > "/etc/bss/label-$n"
+
+# the 0.5.2 bundle's app id (Aurex was called Renova); runtime org.kde.Platform 6.10 from Flathub
+app=app.renova.desktop
+if ! as_user flatpak info --user "$app" >/dev/null 2>&1; then
+  [ -r "$bundle" ] || { echo "no Aurex bundle at $bundle" >&2; exit 1; }
+  as_user flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+  as_user flatpak install --user --noninteractive -y "$bundle" >/dev/null
+fi
+as_user flatpak override --user --nosocket=wayland --socket=x11 --unset-env=WAYLAND_DISPLAY \
+  --env=XDG_SESSION_TYPE=x11 "$app"
+# Aurex 0.5.2 opens Roblox with QUrl("roblox://placeId=...", StrictMode), which Qt refuses ('=' in the
+# host), so it never launched or moved Roblox (12-11): aurex-qurl.so hands Qt "roblox:placeId=..."
+# instead and aurex-openuri turns it back. Built once, copied into the alt's home: a home path is one
+# Flatpak certainly lets the sandbox read (it maps its own data over parts of /var).
+so=/var/lib/bss/aurex/aurex-qurl.so q=$h/.local/lib/bss
+install -d -m 755 /var/lib/bss/aurex
+[ "$so" -nt "$lib/aurex-qurl.c" ] || gcc -O2 -Wall -shared -fPIC -o "$so" "$lib/aurex-qurl.c"
+install -d -o "$u" -g "$u" "$h/.local" "$h/.local/lib"
+install -d -m 755 "$q"
+install -m 644 "$so" "$q/aurex-qurl.so"
+as_user flatpak override --user --filesystem="$q:ro" --env=LD_PRELOAD="$q/aurex-qurl.so" "$app"
+# Flatpak drops x11 while fallback-x11 is set and Wayland works, and removing fallback-x11 removes
+# x11 too, so x11 is added after (EXPERIMENTS 12-04)
+as_user flatpak override --user --nosocket=fallback-x11 "$cordial"
+as_user flatpak override --user --socket=x11 "$cordial"
+ln -sfn "$lib/aurex-alt" "/usr/local/sbin/aurex-alt$n"
+
+# Aurex joins with Qt's openUrl (the desktop portal's OpenURI), which xdg-desktop-portal here does not
+# offer: aurex-openuri takes the portal's name on this alt's session bus (its service file in the
+# user's dbus-1 dir wins over the system's) and hands Bee Swarm links to cordial-join (12-11)
+d=$h/.local/share/dbus-1/services
+install -d -o "$u" -g "$u" "$h/.local" "$h/.local/share" "$h/.local/share/dbus-1" "$d"
+printf '%s\n' '[D-BUS Service]' 'Name=org.freedesktop.portal.Desktop' "Exec=$lib/aurex-openuri" > "$d/org.freedesktop.portal.Desktop.service"
+chown "$u:$u" "$d/org.freedesktop.portal.Desktop.service"
+as_user systemctl --user stop xdg-desktop-portal.service xdg-desktop-portal-wlr.service 2>/dev/null || true
+as_user systemctl --user mask xdg-desktop-portal.service >/dev/null
+# a running session bus reads the new service file only after a reload
+as_user dbus-send --session --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ReloadConfig 2>/dev/null || true
+
+c=$h/.config/sway/config
+if ! grep -q "aurex-alt$n toggle" "$c"; then
+  [ -e "$c.bak-aurex" ] || cp -p "$c" "$c.bak-aurex"
+  sed -i 's/^xwayland disable$/xwayland enable/' "$c"
+  cat >> "$c" <<EOD
+# Aurex (aurex-setup): the game on Xwayland (Cordial's window gets Sober's class from sober-window);
+# Ctrl+Alt+Del / Ctrl+Alt+Backspace put Aurex over the game and back. Undo: config.bak-aurex.
+for_window [class="^(Cordial|org\.vinegarhq\.Sober)\$"] fullscreen enable
+bindsym --inhibited Ctrl+Mod1+Delete exec /usr/local/sbin/aurex-alt$n toggle
+bindsym --inhibited Ctrl+Mod1+BackSpace exec /usr/local/sbin/aurex-alt$n toggle
+exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP=sway
+EOD
+  chown "$u:$u" "$c"
+  systemctl --user -M "$u@" restart bss-sway.service
+  # as revo-setup: restart returns before sway is up, and account-new's Cordial launcher would find no
+  # wayland-1. Sway starts websockify itself, so its noVNC port listening means the display is there.
+  for _ in $(seq 1 30); do ss -ltn | grep -q "127.0.0.1:$((6079 + n)) " && break; sleep 0.5; done
+  echo "alt $n: sway restarted with Xwayland"
+fi
+echo "alt $n set up for Aurex ($app): sign in to Cordial, Rejoin, then Start Aurex"

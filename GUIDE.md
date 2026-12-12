@@ -1,5 +1,8 @@
 # BSS Hub on Debian, Ubuntu or Linux Mint
 
+New to Linux? Start with the [beginner guide](https://mini004.github.io/bss-hub-linux/guide.html).
+Use this reference for Debian, NVIDIA and troubleshooting.
+
 ## 1. What this bundle does
 
 1. **Get to know the hub.** BSS Hub is a web page at `http://localhost:8090`
@@ -8,25 +11,27 @@
    its own desktop without needing another monitor. wayvnc sends that desktop
    to noVNC, the browser viewer called Screen in this guide.
 
-   The installer builds Cordial, the Roblox client. You supply Revolution
-   Macro (Revo) as a Linux Flatpak. Revo drives the game with keyboard and
-   mouse input. The bundle reads screen pixels and client logs. It does not
-   read or modify game memory. The **Revo** button in Screen sends
-   **Ctrl+Alt+Backspace** to bring Revo over the game or put it back underneath.
+   The installer builds Cordial, the Roblox client. On the hub page you pick
+   the macro your accounts use: **Aurex** (free and open source; the hub
+   downloads it) or **Revolution Macro** (Revo; you upload its Linux Flatpak).
+   The macro drives the game with keyboard and mouse input. The bundle reads
+   screen pixels and client logs. It does not read or modify game memory. The
+   **Macro** button in Screen sends **Ctrl+Alt+Backspace** to bring the macro
+   over the game or put it back underneath.
 
    **How to check it worked**
 
    After setup, you can see an account's thumbnail
-   in the hub and operate its desktop in Screen. This is an early bundle and
-   can be buggy. Debian 13 has run on a real PC. Debian 12, Ubuntu and Mint
-   have only passed the offline test so far.
+   in the hub and operate its desktop in Screen. Ubuntu 26.04 ran v0.5.0 on
+   a real PC. Debian 13 ran an earlier version. Mint 22.3 ran it in a test
+   container. Debian 12 and Ubuntu 24.04 have only offline coverage.
    [Validation notes](VALIDATION.md)
 
 2. **Check the PC before installing.** Use 64-bit Debian 12 or 13, Ubuntu
    24.04 or 26.04, or Linux Mint 22, with a working desktop and
    graphics driver. Allow about **2.5 GB RAM per account**, plus system and
-   build space. Revo can use additional RAM and has a **1.8 GB**
-   limit here. Allow at least **25 GB of free disk space** for sources, Flatpak
+   build space. The macro can use additional RAM (Aurex is limited to
+   **1.2 GB** here). Allow at least **25 GB of free disk space** for sources, Flatpak
    SDKs and builds. Installation may take a while because it builds software
    on your PC.
 
@@ -65,38 +70,24 @@
 
 ## 2. Prepare the PC
 
-**On Ubuntu or Mint:** do steps 1 and 3 only, plus the modesetting check at
-the end of step 6. Your sign-in user can already use sudo. For NVIDIA, skip
-Debian's driver steps: open **Driver Manager** (Mint) or **Software &
-Updates > Additional Drivers** (Ubuntu), choose the recommended
-`nvidia-driver` with version 555 or newer, and restart. With Secure Boot on,
-the driver tool asks for a password and the next start shows the blue MOK
-screen described in step 6. AMD and Intel graphics need nothing extra.
+1. **Connect to the internet.** The installer needs it to fetch packages,
+   Flatpak runtimes and sources. Cordial also needs it to download Roblox
+   and sign in.
 
-1. **Connect to the internet.** The installer needs it to fetch Debian
-   packages, Flatpak runtimes and sources. Cordial also needs it to download
-   Roblox and sign in.
-
-   **How to check it worked**
-
-   Open a website in your browser on this PC.
-
-2. **Set up sudo if needed.** Open a terminal in GNOME. If a sudo command says
-   `user is not in the sudoers file`, switch to the root account. Use the root
-   password you set when installing Debian, if you set one.
+2. **Set up sudo on Debian if needed.** If your sign-in user lacks sudo
+   access, switch to root with the root password.
 
    ```bash
    su -
    ```
 
-   If Debian says the sudo command is missing, install sudo from that root
-   shell first.
+   If the sudo command is missing, install it from the root shell.
 
    ```bash
    apt install sudo
    ```
 
-   Replace `USERNAME` with the Linux username you use to sign in to GNOME.
+   Replace `USERNAME` with your Linux sign-in name.
 
    ```bash
    usermod -aG sudo USERNAME
@@ -106,237 +97,67 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
    exit
    ```
 
-   Log out of GNOME and sign in again so the group change takes effect.
-   If you prefer to install the bundle from your root account, use the
-   `su -c` route in step 3.3. The later setup commands here use sudo.
+   Sign out and back in for the group change. Section 3.3 also shows how to
+   install from your root account.
+
+3. **Check for NVIDIA graphics.** Linux Mint includes `inxi`. On Debian
+   or Ubuntu, install it first if needed.
+
+   ```bash
+   sudo apt install inxi
+   ```
+
+   ```bash
+   inxi -G
+   ```
+
+   Intel and AMD graphics need no extra driver setup here. Any NVIDIA
+   display controller needs a loaded driver of **555 or newer**. This
+   includes laptops with integrated graphics and a separate NVIDIA chip.
+
+4. **Run the NVIDIA driver tool.** Download and unpack the bundle first
+   (section 3, steps 1 and 2). Run the tool from that folder before installing
+   BSS Hub.
+
+   ```bash
+   sudo bash nvidia-driver.sh
+   ```
+
+   On Ubuntu and Mint, the tool checks the driver recommended by
+   `ubuntu-drivers`. On Debian, it can add NVIDIA's repository and pin a
+   compatible driver with a matching Flathub extension. On Debian 12, it
+   selects the 580 series for supported older cards. On Debian 13, the tool
+   needs a Turing-class card or newer to install a driver. It accepts a
+   driver of 555 or newer if one is already loaded. The tool also enables
+   NVIDIA DRM modesetting when needed.
+
+   With Secure Boot, you may be asked for a one-time password to enroll the
+   driver signing key. Restart after the tool finishes. If the blue MOK
+   screen appears, choose **Enroll MOK**, **Continue**, then **Yes**. Enter
+   the one-time password and select **Reboot**.
 
    **How to check it worked**
 
-   A sudo command now runs as administrator after
-   any password prompt. Use your own Linux password when sudo asks for it.
-
-3. **Check your graphics driver.** Run the package refresh and then install
-   `mesa-utils` to get `glxinfo`.
-
-   ```bash
-   sudo apt update
-   ```
-
-   ```bash
-   sudo apt install mesa-utils
-   ```
-
-   ```bash
-   glxinfo -B | grep renderer
-   ```
-
-   **How to check it worked**
-
-   The output names the OpenGL renderer for your
-   desktop. If you have an NVIDIA card and the renderer already says NVIDIA,
-   skip the NVIDIA installation steps. If you have only AMD or Intel
-   graphics, skip them too. The bundle needs no extra Flatpak graphics
-   extension for AMD or Intel.
-
-4. **Enable Debian's NVIDIA package sources if needed.** Use Debian's
-   packaged driver if it supports your card. In GNOME Files, look in
-   `/etc/apt/sources.list.d/` for `debian.sources`. If it is there, use
-   the second command below. If your Debian entries are in `sources.list`,
-   use the first.
-
-   ```bash
-   sudoedit /etc/apt/sources.list
-   ```
-
-   ```bash
-   sudoedit /etc/apt/sources.list.d/debian.sources
-   ```
-
-   In `sources.list`, add any missing components to the end of the relevant
-   Debian `deb` lines. In `debian.sources`, add them to the `Components:` lines
-   for Debian. Keep `main` and add `contrib non-free non-free-firmware`. Keep
-   your existing release names and avoid listing a component twice. Save the
-   file and refresh the package lists.
-
-   ```bash
-   sudo apt update
-   ```
-
-   **How to check it worked**
-
-   The relevant entries include all four
-   components, and the refresh finishes without a repository error.
-   [Debian's NVIDIA driver instructions](https://wiki.debian.org/NvidiaGraphicsDrivers)
-
-5. **Install the NVIDIA driver if needed.** Here `amd64` means a 64-bit x86 PC
-   with an Intel or AMD processor. Your graphics card can be NVIDIA.
-
-   ```bash
-   sudo apt install linux-headers-amd64 nvidia-driver firmware-misc-nonfree
-   ```
-
-   **How to check it worked**
-
-   The package installation finishes successfully.
-   Check Secure Boot before restarting.
-
-6. **Enroll the driver signing key if Secure Boot is enabled.** If
-   `mokutil` is missing, install it first.
-
-   ```bash
-   sudo apt install mokutil
-   ```
-
-   ```bash
-   mokutil --sb-state
-   ```
-
-   If it reports `SecureBoot enabled` and you have yet to enroll Debian's
-   DKMS key, request enrollment of its public key. Choose a one-time
-   enrollment password when prompted.
-
-   ```bash
-   sudo mokutil --import /var/lib/dkms/mok.pub
-   ```
-
-   Reboot. In the blue MOK screen, choose **Enroll MOK**, then **Continue**,
-   then **Yes**. Enter the one-time password you just chose. Select **Reboot**
-   to continue. If Secure Boot is off or the key is already enrolled, just
-   reboot after installing the driver.
-
-   Sign in to GNOME again and run the renderer check.
-
-   ```bash
-   glxinfo -B | grep renderer
-   ```
-
-   **How to check it worked**
-
-   Look for NVIDIA in the result. On a PC with
-   both integrated and NVIDIA graphics this checks the GNOME desktop's
-   renderer. The bundle's sway sessions use the first render node,
-   `/dev/dri/renderD128`, if it exists.
-   [Debian's Secure Boot instructions](https://wiki.debian.org/SecureBoot)
-
-   **Turn on NVIDIA modesetting.** Each account's hidden sway desktop uses
-   Vulkan, which needs NVIDIA's DRM modesetting. Driver 550 leaves it off.
-   Without it, every account card says **session down** and Screen stays
-   black. The installer turns it on for you and then asks you to reboot.
-   To do it yourself first, run these four commands one at a time.
-
-   ```bash
-   sudo cat /sys/module/nvidia_drm/parameters/modeset
-   ```
-
-   ```bash
-   echo 'options nvidia-drm modeset=1' | sudo tee /etc/modprobe.d/nvidia-drm-modeset.conf
-   ```
-
-   ```bash
-   sudo update-initramfs -u
-   ```
-
-   ```bash
-   sudo reboot
-   ```
-
-   **How to check it worked**
-
-   After the reboot, the first command prints `Y`. If it already printed `Y`
-   before, skip the other three. With modesetting on, GNOME may offer a
-   Wayland session at sign-in. Either session works with the hub.
-
-7. **NVIDIA only: upgrade to driver 555 or newer for Revo.** Revo needs each
-   game on Xwayland. With an NVIDIA driver older than 555, the game there
-   fills the kernel log with `nv_drm_revoke_modeset_permission` warnings and
-   freezes when its window changes size, which the **Revo** button does.
-   Debian 13 ships 550, so install NVIDIA's own packages instead. On Debian
-   12, use `debian12` instead of `debian13` in the first command. If you did
-   step 5, this replaces that driver. Skip this step on AMD or Intel, or if
-   this command already shows 555 or newer:
+   After the reboot, check that the driver is 555 or newer and modesetting
+   prints `Y`.
 
    ```bash
    cat /proc/driver/nvidia/version
    ```
 
-   Add NVIDIA's package repository. Run these one at a time.
-
    ```bash
-   wget https://developer.download.nvidia.com/compute/cuda/repos/debian13/x86_64/cuda-keyring_1.1-1_all.deb
+   sudo cat /sys/module/nvidia_drm/parameters/modeset
    ```
 
-   ```bash
-   sudo dpkg -i cuda-keyring_1.1-1_all.deb && sudo apt update
-   ```
+   If the tool reports a missing Flathub extension, wait for the matching
+   extension before retrying. If Secure Boot blocked the module, check the
+   build with `sudo dkms status` and check whether you enrolled the key.
+   [Debian's Secure Boot instructions](https://wiki.debian.org/SecureBoot)
 
-   See which version it would install:
-
-   ```bash
-   apt-cache policy nvidia-open | grep Candidate
-   ```
-
-   Each account's game needs a Flatpak graphics extension that matches the
-   driver version exactly. Check Flathub has it before you install. Write
-   the version with dashes instead of dots: `620.70.10-1` becomes
-   `620-70-10`. Replace that part of the address with your version.
-
-   ```bash
-   wget -q --spider https://dl.flathub.org/repo/refs/heads/runtime/org.freedesktop.Platform.GL.nvidia-620-70-10/x86_64/1.4 && echo found
-   ```
-
-   If it does not print `found`, stop here and try again in a few days.
-   Flathub adds new versions after NVIDIA releases them. Without the
-   extension the game cannot use the graphics card.
-
-   Install the driver. Before you answer `Y`, read the list under
-   `REMOVING`. Only package names that contain `nvidia` belong there,
-   because the old driver is replaced. If it lists anything else, such as
-   `gnome` or `xserver-xorg-core`, answer `n` and ask for help.
-
-   ```bash
-   sudo apt -V install linux-headers-amd64 nvidia-open
-   ```
-
-   Check that the driver was built for your kernel. It lists the new version
-   as `installed`.
-
-   ```bash
-   sudo dkms status
-   ```
-
-   Replacing Debian's driver can leave NVIDIA's settings file, which blocks
-   the `nouveau` driver, under a temporary name. List the folder:
-
-   ```bash
-   ls /etc/modprobe.d/
-   ```
-
-   If you see `nvidia.conf.dpkg-new` and no `nvidia.conf`, put it in place:
-
-   ```bash
-   sudo mv /etc/modprobe.d/nvidia.conf.dpkg-new /etc/modprobe.d/nvidia.conf && sudo update-initramfs -u
-   ```
-
-   ```bash
-   sudo reboot
-   ```
-
-   **How to check it worked**
-
-   After the reboot, this shows the new version and `Y`:
-
-   ```bash
-   cat /proc/driver/nvidia/version && sudo cat /sys/module/nvidia_drm/parameters/modeset
-   ```
-
-   If the bundle is already installed, run `sudo bash gpu-setup.sh` from its
-   folder to install the matching extension (step 8.5), then click
-   **Rejoin**. From now on, `apt upgrade` can install newer NVIDIA drivers
-   from this repository. After each one, reboot and run step 8.5 again.
-
-   **If the desktop does not come back after the reboot.** Press
-   Ctrl+Alt+F3, sign in, and run these one at a time to return to Debian's
-   driver. This rollback has not been tested.
+   If BSS Hub is already installed, follow step 8.5 after changing drivers.
+   If a driver change on Debian leaves the desktop blank, press Ctrl+Alt+F3
+   to sign in at a text console. These commands return to Debian's driver.
+   This rollback is untested.
 
    ```bash
    sudo apt purge '~i~nnvidia' cuda-keyring
@@ -415,68 +236,69 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
 
    The installer prints this exact line.
 
-   > Ready: open http://localhost:8090 on this PC. Read README.md before adding accounts.
+   > Ready: open http://localhost:8090 on this PC, pick Aurex or Revolution Macro, then add accounts.
+
+   If the next line says **REBOOT FIRST**, reboot before using account screens.
 
    If it stops, take note of the terminal error and
    `/var/log/bss-debian-revo-install.log`. Fix the error and rerun the same
    installer command to repair the installation.
 
-## 4. Get Revolution Macro
+## 4. Pick your macro
 
-1. **Download Revo yourself.** Get Revolution Macro's Linux Flatpak from
-   Revolution Macro's official download page. The free version is enough for
-   the Vic Hop relay. You can use that relay without signing in to Revo.
-
-   **How to check it worked**
-
-   You have a downloaded Linux `.flatpak` file.
-
-2. **Copy the Flatpak into place before adding accounts.** Replace
-   `/path/to/your/download.flatpak` with the location of your download. Put
-   quotes around the path if it contains spaces.
-
-   ```bash
-   sudo install -m 644 /path/to/your/download.flatpak /var/lib/bss/RevolutionMacro.flatpak
-   ```
+1. **Open BSS Hub.** On the Linux PC, open <http://localhost:8090>. A fresh
+   install shows **Pick the macro your accounts use** at the top, and
+   **+ Add Cordial account** stays greyed out until you pick one.
 
    **How to check it worked**
 
-   The command finishes without an error, and
-   `RevolutionMacro.flatpak` is in `/var/lib/bss/`. The hub installs it for
-   each account when you add that account.
+   You see two choices: **Aurex** and **Revolution Macro**.
 
-3. **Set up Revo for any account you already added.** Replace `N` with the
-   number on its card. Run this once per existing account. Setup may restart
-   that account's screen session and close its game. If you have already
-   downloaded Roblox and signed in on this account, click **Rejoin** once
-   setup finishes. If you still need the Cordial launcher, follow step 8.3.
-
-   ```bash
-   sudo /usr/local/lib/bss/revo-setup N
-   ```
+2. **Either: click Use Aurex.** The hub downloads Aurex's Linux Flatpak
+   (about 16 MB) from Aurex's GitHub release and checks it against the
+   checksum Aurex publishes. Aurex is free and open source (GPL-3.0).
 
    **How to check it worked**
 
-   The terminal says the account is set up for
-   Revo. The card shows **Start Revo** within a few seconds.
+   The header reads **Macro: Aurex** and the picker closes.
+   If the download fails, check the internet connection and click again.
+
+3. **Or: upload Revolution Macro.** Download Revo's Linux Flatpak yourself
+   from Revolution Macro's official download page (its Discord shares the
+   Linux build). The free version is enough for the Vic Hop relay. On the
+   hub, select the download under **Revo's .flatpak file**, then click
+   **Use Revolution Macro**.
+
+   **How to check it worked**
+
+   The header reads **Macro: Revolution Macro** and the picker closes.
+   If the file is refused, check that it is the Linux Flatpak bundle.
+
+4. **Change it later if you want.** **Change macro** in the header opens the
+   picker again. The new choice applies to accounts you add afterwards.
+   Accounts you already have keep their macro.
+
+   **How to check it worked**
+
+   The header names the new macro; existing cards still show their own
+   **Start Aurex** or **Start Revo** button.
 
 ## 5. Add and use your first account
 
-1. **Open BSS Hub.** On the Debian PC, open <http://localhost:8090>. The
+1. **Open BSS Hub.** On the Linux PC, open <http://localhost:8090>. The
    header shows available RAM, total RAM and system load. It can also show
    NVIDIA GPU usage, video memory and temperature if `nvidia-smi` reports
    them.
 
    **How to check it worked**
 
-   You see **BSS Hub** and
-   **+ Add Cordial account**. A fresh install has no account cards yet.
+   You see **BSS Hub**, **Macro:** with the macro you picked in section 4,
+   and **+ Add Cordial account**. A fresh install has no account cards yet.
 
 2. **Click + Add Cordial account.** Wait for the account to finish setting up.
-   The hub creates its Linux user and launches Cordial on that account's own
-   screen. Each card has a name such as **Alt 1**, a status and a thumbnail.
-   The number next to the controls is the Roblox client's RAM use when it
-   is running.
+   The hub creates its Linux user, installs the picked macro for it and
+   launches Cordial. Wait for the success message, even if a card appears
+   earlier. The number next to the controls is the client's RAM use.
 
    **How to check it worked**
 
@@ -497,9 +319,12 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
 4. **Set Server link if you want a private server.** Back on the hub card,
    click **Server link**. The prompt tells you the current link type. Paste
    your own Bee Swarm Simulator private server link and submit it. A Roblox
-   game link or server share link is accepted.
-   Submitting an empty value removes this account's own link. A join uses
-   a shared link if one exists, or a public server if neither link is set.
+   game link or server share link is accepted. Set the same link in the
+   macro's own settings for its recovery.
+
+   An empty value clears this card's link. Aurex then uses the link in its
+   own settings, or a public server. Revo checks the hub's legacy shared
+   link if one was configured, then uses a public server.
 
    **How to check it worked**
 
@@ -509,9 +334,9 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
    that link private.
 
 5. **Click Rejoin to enter Bee Swarm Simulator.** Confirm the prompt. The
-   button starts or restarts Roblox into Bee Swarm Simulator with the link
-   saved for that account, or a public server if no link applies. Open Screen
-   to watch it load.
+   button opens Cordial's launcher if Roblox still needs downloading.
+   Otherwise it starts or restarts Roblox into Bee Swarm with the applicable
+   link. Open Screen to watch it load.
 
    **How to check it worked**
 
@@ -519,34 +344,37 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
    reads **in game**. The card can also show **game closed**, **not in game**
    or **session down**. If it stays there, see section 8.
 
-6. **Click Start Revo.** This starts Revo for the account. While Revo runs,
-   the same button reads **Restart Revo** and asks before restarting it. A
-   restart keeps Revo's settings and stops a running macro. Open Screen. Use **Revo** in the noVNC side panel to bring it
-   over the game. Click **Revo** again to put it underneath. You can also
-   send **Ctrl+Alt+Backspace** in Screen.
+6. **Click Start Aurex (or Start Revo).** This starts the account's macro.
+   While it runs, the same button reads **Restart Aurex** (or **Restart
+   Revo**) and asks before restarting it. A restart keeps the macro's
+   settings and stops a running macro. Open Screen. Use **Macro** in the
+   noVNC side panel to bring it over the game. Click **Macro** again to put
+   it underneath. You can also send **Ctrl+Alt+Backspace** in Screen.
 
    **How to check it worked**
 
-   You can see the Revo window and toggle between
-   that window and the game. If the card has no **Start Revo**, or Revo
-   does not open, see step 8.4.
+   You can see the macro's window and toggle between that window and the
+   game. If the card has no Start button, or the macro does not open, see
+   step 8.4.
 
-7. **Set up Revo and click Start in Revo.** Do this separately for each
-   account you want to automate. If you use **Vic Hop**, set up its
-   Main or Searcher role and relay settings inside Revo.
+7. **Set up the macro and click Start in it.** Do this separately for each
+   account you want to automate. If you use **Vic Hop**, set up its Main or
+   Searcher role inside the macro. **Aurex** types into the game only while
+   the game has focus: after pressing Start in Aurex, click **Macro** once to
+   put the game back in front.
 
    **How to check it worked**
 
-   Watch the account in Screen and check that
-   Revo has started the activity you configured. After using
-   **Restart Revo**, click **Start** in Revo again.
+   Watch the account in Screen and check that the macro has started the
+   activity you configured. After a restart, click **Start** in the macro
+   again.
 
 ## 6. Run more than one account
 
 1. **Add accounts one at a time.** Repeat section 5 for each Roblox account.
    The bundle has six slots, `bss1` through `bss6`. Each one has its own
-   Roblox sign-in and Revo settings. Budget about **2.5 GB RAM per account**
-   and allow for the system, builds and any extra Revo memory. The add-account
+   Roblox sign-in and macro settings. Budget about **2.5 GB RAM per account**
+   and allow for the system, builds and any extra macro memory. The add-account
    check requires at least **2.2 GB of available RAM** at the time you click.
 
    **How to check it worked**
@@ -567,33 +395,38 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
 
 1. **Use the hub to check on your accounts.** You can close the browser or
    Screen without closing the accounts. Open the hub again to see their
-   current state. Use **Rejoin** to reopen a game. Use **Restart Revo** to
-   recover a hung Revo window and press **Start** in Revo to resume the
-   macro.
+   current state. Use **Rejoin** to reopen a game. Use **Restart Aurex** (or
+   **Restart Revo**) to recover a hung macro window and press **Start** in it
+   to resume the macro.
 
    **How to check it worked**
 
    After reopening the page, the card and Screen
    show what the account is doing.
 
-2. **After a reboot, open the hub again.** The hub and each account's
-   headless screen session start automatically. Roblox and Revo
-   need to be started again. The saved accounts, links and Revo settings
-   are still on disk.
+2. **After a reboot, open the hub again.** The hub and account screens start
+   automatically. The hub tries to reopen Roblox for ready Aurex accounts.
+   For Revo, click **Rejoin**. Open the macro on each card and press
+   **Start** inside it. Accounts, links and settings stay saved.
 
    **How to check it worked**
 
    The page and cards are back. A working
    screen can show **game closed** until you start Roblox.
 
-3. **Resume each account's role.** For a regular account or a searcher,
-   click **Rejoin**, then **Start Revo**. Open Screen and press **Start** in
-   Revo.
+3. **Recover from a disconnect.** A running macro can use its own recovery
+   link. A game link can join without closing Roblox. A share link restarts
+   it. The hub's **Rejoin** restarts Roblox for either macro after download.
 
-   **How to check it worked**
+   The hub has an Aurex-only backup. It checks for a closed game twice,
+   15 seconds apart. It needs a ready account, a running user session and
+   at least 1.6 GB of available RAM. It waits three minutes between its
+   own retries. It uses the card's **Server link**, then Aurex's settings,
+   then a public server. Stopping Roblox through the helper in step 8.3
+   pauses this backup until **Rejoin** or a PC reboot.
 
-   Check that regular accounts and searchers
-   are in game.
+   If Revo's own recovery fails, click **Rejoin**. It uses the card's
+   link or the legacy shared hub link, then a public server.
 
 ## 8. Troubleshooting
 
@@ -615,10 +448,8 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
 
 2. **Screen is blank.** If the card says **game closed**, Screen may be
    showing the account's empty desktop. Click **Rejoin** if the account is
-   already signed in. If you just added the account and have not signed in
-   yet, Cordial's launcher closed: start it with step 8.3. Bundles before
-   v0.2.2 did this to every account added after the Revo Flatpak was in
-   place. If the card says **session down**, check the account
+   already signed in. **Rejoin** also reopens Cordial's launcher before the
+   first Roblox download. If the card says **session down**, check the account
    journal using step 8.8. If you just updated NVIDIA, also see step 8.5.
    On NVIDIA, check sway's own log with the command below. If it says
    `VK_EXT_external_memory_dma_buf not found` or `Failed to create renderer`,
@@ -631,8 +462,7 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
 
    Replace `bss1` with `bssN` for another account.
    To restart the affected account's whole screen session, replace `N` with
-   its card number and run the command below. It closes the game and any
-   Revo job for that account.
+   its card number and run the command below. It closes its game and macro.
 
    ```bash
    sudo /usr/local/lib/bss/bss-ctl restart N
@@ -641,12 +471,12 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
    **How to check it worked**
 
    The card no longer says **session down**.
-   Open Screen again and resume that account using step 7.3.
+   Open Screen again and resume that account using step 7.2.
 
 3. **Cordial won't download Roblox or sign in.** Check your internet
    connection. Use Cordial's Roblox button and **Download Roblox** if
-   offered. Finish any verification yourself. **Rejoin** tries to play
-   directly, so use the launcher for the initial download.
+   offered. Finish any verification yourself. Before Roblox is downloaded,
+   **Rejoin** opens the launcher. Use the launcher for sign-in.
 
    If the launcher was closed before setup was finished, you can start it
    again for that account. Replace `N` in both commands with the card
@@ -660,23 +490,38 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
    sudo systemd-run --quiet --user -M bssN@ --unit=game --collect --setenv=WAYLAND_DISPLAY=wayland-1 flatpak run --branch=master io.github.luohoa97.Cordial
    ```
 
+   For an **Aurex** account use this single command instead. It closes the
+   game and opens the launcher with the sign-in storage Aurex accounts use.
+
+   ```bash
+   sudo /usr/local/lib/bss/aurex/aurex-ctl signin N
+   ```
+
    **How to check it worked**
 
    The launcher is visible in Screen and Roblox
    opens signed in after the download. If it still fails, read the account
    journal in step 8.8.
 
-4. **Revo does not show.** A full-screen game can cover Revo. In Screen,
-   use **Revo** or **Ctrl+Alt+Backspace** to bring it forward. If Revo is
-   hung or closed, click **Restart Revo** on the card. If the Flatpak was
-   missing when you added the account, copy it into place and run
-   `revo-setup` as in section 4. Use this check even if **Start Revo** is
-   already visible on **Alt 1**. The installer places the first account's
-   launcher helper before you supply the Revo Flatpak.
+4. **The macro does not show.** A full-screen game can cover it. In Screen,
+   use **Macro** or **Ctrl+Alt+Backspace** to bring it forward. Use the card's
+   **Start** or **Restart** macro button if needed. To repair an incomplete
+   setup, replace `N` with the card number and run the helper for its macro.
+   Then click **Rejoin**.
+
+   ```bash
+   sudo /usr/local/lib/bss/aurex/aurex-setup N
+   ```
+
+   For Revo instead (its Flatpak must be uploaded first):
+
+   ```bash
+   sudo /usr/local/lib/bss/revo-setup N
+   ```
 
    **How to check it worked**
 
-   The Revo window opens in Screen. After
+   The macro's window opens in Screen. After
    restarting it, press **Start** again if you want the macro running.
 
 5. **The screen or game fails after an NVIDIA driver update.** Reboot first
@@ -741,7 +586,7 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
    You can identify the account's journal
    entries. After a join or relay, look for its entries in the shim log.
 
-9. **The game freezes when you press Revo.** Screen stops changing, the
+9. **The game freezes when you press Macro.** Screen stops changing, the
    cursor and Esc do nothing, but the account still stands in the game
    when other players look. On NVIDIA, count the driver's warnings while
    the game runs:
@@ -753,7 +598,7 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
    **How to check it worked**
 
    A count near 0 is healthy. Hundreds mean the
-   NVIDIA driver is older than 555: upgrade it with section 2 step 7. With
+   NVIDIA driver may be older than 555. Check it with section 2 step 4. With
    550 on Debian 13 it was about 60 warnings a second, and the freeze came
    with or without Revo running. Driver 620.70.10 fixed both.
 
@@ -764,8 +609,8 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
    same command as for the original installation. It rebuilds or reuses
    components as needed and restarts the hub. It keeps existing account homes
    and reuses the saved Rust dependency lock. Cordial comes from the source
-   version specified by the installer. Existing per-account Revo installations
-   are separate. Copying in another Revo Flatpak does not replace them.
+   version specified by the installer. Existing per-account macro installations
+   are separate. Uploading another Revo Flatpak does not replace them.
 
    ```bash
    sudo bash install.sh
@@ -778,9 +623,9 @@ screen described in step 6. AMD and Intel graphics need nothing extra.
 
 2. **Uninstall if you want to remove the bundle and its accounts.** This
    removes the accounts it created and their homes, including their Roblox
-   sign-ins, downloads and Revo settings. It removes the hub, units,
-   helpers, assets, saved links, Cordial, the copied Revo bundle and
-   per-user Revo installations, the build sources and toolchain, and the
+   sign-ins, downloads and macro settings. It removes the hub, units,
+   helpers, assets, saved links, Cordial, the stored Aurex and Revo bundles and
+   per-user macro installations, the build sources and toolchain, and the
    installation log. It removes recorded added system Flatpak refs and
    system packages. It checks the recorded user IDs and home paths before
    deleting accounts. Pre-existing packages and refs are kept. If removing

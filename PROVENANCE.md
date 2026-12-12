@@ -41,6 +41,16 @@ Bundle-only adaptations:
   unrelated BSS installation. Uninstall deletes only marked users with matching
   UID/home; shared pre-existing packages and refs remain.
 
+**v0.5.0: macro picker and Aurex.** `server/macro-pick`, the hub's `/api/macro`
+endpoints and the page's picker are new. `server/aurex/` comes from the Aurex
+setup of this project's own server (from 2026-12-10), adapted to this bundle: no
+Vic Hop or watcher checks, accounts in `/home`, the hub's own sudo rules instead
+of a second hub, `aurex-qurl.so` built in `/var/lib/bss/aurex` and copied into
+each account's home, the shared `sober-window` and `cordial-arrive`, and a wait
+for sway after its restart as in revo-setup. `SOURCE-FILES.tsv` still lists
+0ca4ad4's hashes; the hub's `main.rs` and `page.html`, `bss-ctl`,
+`account-new` and the noVNC button differ from them by this change.
+
 Unverified: both Debian installs, the isolated wlroots build and ABI loading,
 the Cordial release-manifest build under both Flatpak versions, host drivers,
 Flatpak GPU visibility, live accounts, Revo roles/relay and reboot/uninstall.

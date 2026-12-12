@@ -28,17 +28,44 @@
   button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); cursor: pointer; }
   button:focus-visible, a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
   section { margin: 0 20px 20px; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  section h2 { margin: 0 0 4px; font-size: 17px; } .pick h3 { margin: 0 0 4px; font-size: 15px; }
+  .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 12px 0 8px; }
+  .pick { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .pick p { margin: 0 0 10px; }
+  .pick input[type=file] { display: block; margin: 0 0 10px; max-width: 100%; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #1d1d1b; }
+  button:disabled { opacity: .55; cursor: default; }
 </style>
 </head>
 <body>
 <header>
   <h1>BSS Hub</h1>
-  <span class="chip" id="host">connecting…</span>
+  <span><span class="chip" id="macro-now">…</span> <button id="macro-change" hidden>Change macro</button>
+    <span class="chip" id="host">connecting…</span></span>
 </header>
+<section id="macro" aria-labelledby="macro-title" hidden>
+  <h2 id="macro-title">Pick the macro your accounts use</h2>
+  <span class="muted">Every account you add gets it. Accounts you already have keep theirs.</span>
+  <div class="picks">
+    <div class="pick">
+      <h3>Aurex</h3>
+      <p class="muted">Free and open source (GPL-3.0). The hub downloads it from Aurex's GitHub release and checks it.</p>
+      <button class="primary" id="pick-aurex">Use Aurex</button>
+    </div>
+    <div class="pick">
+      <h3>Revolution Macro</h3>
+      <p class="muted">Download Revo's Linux Flatpak from Revolution Macro yourself, then choose that file here.</p>
+      <label class="muted" for="revo-file">Revo's .flatpak file</label>
+      <input type="file" id="revo-file" accept=".flatpak">
+      <button class="primary" id="pick-revo">Use Revolution Macro</button>
+    </div>
+  </div>
+  <span id="macro-status" role="status" class="muted"></span>
+</section>
 <main id="grid" aria-label="Alts"></main>
 <section aria-label="Add an account">
   <button id="add">+ Add Cordial account</button>
-  <span id="add-status" role="status" class="muted">Adds a slot; open its viewer and sign in yourself.</span>
+  <span id="add-status" role="status" class="muted">Adds a slot with the picked macro; open its viewer and sign in yourself.</span>
 </section>
 <script>
 const grid = document.getElementById('grid');
@@ -69,16 +96,17 @@ function card(i) {
        aria-label="Open the viewer of ${esc(i.label)}"><img alt="${esc(i.label)}'s screen"></a>
     <div class="bottom"><span class="muted" data-mem></span>
       <button data-verb="join">Rejoin</button><button data-link>Server link</button><button data-copy>Copy link</button>
-      <button data-revo hidden>Start Revo</button></div>`;
+      <button data-revo hidden>Start ${esc(i.macro || 'Revo')}</button></div>`;
   const copy = el.querySelector('[data-copy]');
   copy.onclick = () => copyLink(i.n, copy);
   const revo = el.querySelector('[data-revo]');
+  const m = i.macro || 'Revo';
   revo.onclick = async () => {
     const running = revo.dataset.running === '1';
-    if (running && !confirm(`Restart Revo on ${i.label}? Its macro stops (press Start in it again); its settings stay.`)) return;
-    revo.disabled = true; revo.textContent = running ? 'Restarting Revo…' : 'Starting Revo…';
+    if (running && !confirm(`Restart ${m} on ${i.label}? Its macro stops (press Start in it again); its settings stay.`)) return;
+    revo.disabled = true; revo.textContent = running ? `Restarting ${m}…` : `Starting ${m}…`;
     const r = await post(`/api/instances/${i.n}/revo`);
-    revo.disabled = false; revo.textContent = running ? 'Restart Revo' : 'Start Revo';
+    revo.disabled = false; revo.textContent = running ? `Restart ${m}` : `Start ${m}`;
     alert(await r.text());
   };
   el.querySelector('[data-verb]').onclick = async () => {
@@ -113,9 +141,10 @@ async function refresh() {
       c.mem.textContent = i.client_running ? `${(i.client_mem_mb / 1024).toFixed(1)} GB` : '';
       // a new account's card appears before revo-setup has given it Revo (2026-12-09: no button until a reload)
       c.revo.hidden = !i.revo;
-      if (!c.revo.disabled) {  // Start Revo while it is off (the user's wish, 12-09), Restart Revo while it runs
+      if (!c.revo.disabled) {  // Start while the macro is off (the user's wish, 12-09), Restart while it runs
+        const m = i.macro || 'Revo';
         c.revo.dataset.running = i.revo_running ? '1' : '';
-        c.revo.textContent = i.revo_running ? 'Restart Revo' : 'Start Revo';
+        c.revo.textContent = i.revo_running ? `Restart ${m}` : `Start ${m}`;
       }
     }
   } catch (e) { document.getElementById('host').textContent = 'hub unreachable'; }
@@ -134,6 +163,42 @@ function thumbs() {
   }
 }
 
+// The macro new accounts get (macro-pick): the picker shows until one is picked, then on "Change macro".
+const NAMES = {aurex: 'Aurex', revo: 'Revolution Macro'};
+let macro = {};
+async function macroRefresh() {
+  try { macro = await fetch('/api/macro').then(r => r.ok ? r.json() : {}); } catch (e) { macro = {}; }
+  document.getElementById('macro-now').textContent = macro.macro ? `Macro: ${NAMES[macro.macro] || macro.macro}` : 'No macro picked yet';
+  document.getElementById('macro-change').hidden = !macro.macro;
+  if (!macro.macro) document.getElementById('macro').hidden = false;
+  document.getElementById('add').disabled = !macro.macro;
+}
+async function pickMacro(name, file) {
+  const s = document.getElementById('macro-status');
+  const buttons = [document.getElementById('pick-aurex'), document.getElementById('pick-revo')];
+  buttons.forEach(b => { b.disabled = true; });
+  s.textContent = name === 'aurex' ? 'Downloading Aurex (about 16 MB)…' : file ? `Uploading ${file.name}…` : 'Picking Revo…';
+  try {
+    const r = await fetch(`/api/macro/${name}`, {method: 'POST', headers: {'X-BSS': '1'}, body: file || null});
+    s.textContent = await r.text();
+    if (r.ok) document.getElementById('macro').hidden = true;
+  } catch (e) { s.textContent = 'The hub did not answer; try again.'; }
+  buttons.forEach(b => { b.disabled = false; });
+  macroRefresh();
+}
+document.getElementById('pick-aurex').onclick = () => pickMacro('aurex');
+document.getElementById('pick-revo').onclick = () => {
+  const file = document.getElementById('revo-file').files[0];
+  if (file) return pickMacro('revo-bundle', file);
+  if (macro.revo_bundle) return pickMacro('revo');  // already on this PC (installed by hand, or uploaded before)
+  document.getElementById('macro-status').textContent = "Choose Revo's .flatpak file first.";
+};
+document.getElementById('macro-change').onclick = () => {
+  const sec = document.getElementById('macro');
+  sec.hidden = !sec.hidden;
+  if (!sec.hidden) sec.scrollIntoView({behavior: 'smooth'});
+};
+
 document.getElementById('add').onclick = async () => {
   const s = document.getElementById('add-status');
   s.textContent = 'Adding…';
@@ -142,6 +207,7 @@ document.getElementById('add').onclick = async () => {
   refresh();
 };
 
+macroRefresh();
 refresh().then(thumbs);
 setInterval(refresh, 5000);
 setInterval(thumbs, 3000);

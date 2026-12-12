@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="BSS Hub logo">
+  <title>BSS Hub</title>
+  <defs>
+    <linearGradient id="honey" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7c948"/>
+      <stop offset="1" stop-color="#d99100"/>
+    </linearGradient>
+  </defs>
+  <!-- one big honeycomb cell: the hub -->
+  <path d="M128 14 L226 70.5 L226 185.5 L128 242 L30 185.5 L30 70.5 Z" fill="url(#honey)" stroke="#1d1d1b" stroke-width="10" stroke-linejoin="round"/>
+  <!-- three small cells: the accounts' screens -->
+  <g fill="#1d1d1b">
+    <path d="M128 73 L151.4 86.5 L151.4 113.5 L128 127 L104.6 113.5 L104.6 86.5 Z"/>
+    <path d="M102 118 L125.4 131.5 L125.4 158.5 L102 172 L78.6 158.5 L78.6 131.5 Z"/>
+    <path d="M154 118 L177.4 131.5 L177.4 158.5 L154 172 L130.6 158.5 L130.6 131.5 Z"/>
+  </g>
+  <!-- each screen's "in game" light -->
+  <g fill="#3fbf74">
+    <circle cx="128" cy="100" r="7"/>
+    <circle cx="102" cy="145" r="7"/>
+    <circle cx="154" cy="145" r="7"/>
+  </g>
+</svg>

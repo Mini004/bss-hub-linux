@@ -5,13 +5,16 @@ set -euo pipefail
 [ "$EUID" = 0 ] || { echo 'Run: sudo bash install.sh' >&2; exit 1; }
 B=$(cd -- "$(dirname -- "$0")" && pwd)
 # Fail before installation if any shipped shell script is malformed.
-for script in "$B"/*.sh "$B"/server/{account-new,instance-new.sh,bss-ctl,revo-setup,revo-shim,revo-alt1,sober-window,cordial-env,cordial-join,cordial-hop,cordial-arrive,seat-hold}; do
+for script in "$B"/*.sh "$B"/server/{account-new,instance-new.sh,bss-ctl,macro-pick,revo-setup,revo-shim,revo-alt1,sober-window,cordial-env,cordial-join,cordial-hop,cordial-arrive,seat-hold} \
+    "$B"/server/aurex/{aurex-setup,aurex-alt,aurex-ctl,aurex-keep,cordial-hop,cordial-join}; do
   bash -n "$script"
 done
 STATE=/var/lib/bss/debian-revo
 BUILD=/var/lib/bssbuild
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
 . "$B/distro.sh"
+# NVIDIA card with no driver or one below 555: stop before changing anything (nvidia-driver.sh fixes it).
+bash "$B/nvidia-driver.sh" --check
 [ "$(dpkg --print-architecture)" = amd64 ] || { echo 'Requires an x86-64 PC (Revo Linux Flatpak).' >&2; exit 1; }
 [ -d /run/systemd/system ] || { echo 'Boot normally with systemd.' >&2; exit 1; }
 exec 9>/run/lock/bss-debian-revo.lock
@@ -29,16 +32,18 @@ if [ ! -e "$STATE/owned" ]; then
   dpkg-query -W -f='${binary:Package}\t${db:Status-Status}\n' | awk '$2=="installed" {print $1}' | sort -u > "$STATE/apt-before"
 fi
 exec > >(tee -a /var/log/bss-debian-revo-install.log) 2>&1
+# grep, not comm: Ubuntu 26.04's sort and comm disagree on the order, and comm then listed packages
+# that were there before (grub-pc, libc-bin) as added.
 record_added() {
   if [ -f "$STATE/apt-transaction" ]; then
     dpkg-query -W -f='${binary:Package}\t${db:Status-Status}\n' | awk '$2=="installed" {print $1}' | sort -u > "$STATE/apt-after"
-    comm -13 "$STATE/apt-transaction" "$STATE/apt-after" >> "$STATE/apt-added"
+    grep -vxFf "$STATE/apt-transaction" "$STATE/apt-after" >> "$STATE/apt-added" || true
     sort -u -o "$STATE/apt-added" "$STATE/apt-added"
     rm -f "$STATE/apt-transaction"
   fi
   if [ -f "$STATE/flatpak-transaction" ]; then
     flatpak list --system --columns=ref | sort -u > "$STATE/flatpak-after"
-    comm -13 "$STATE/flatpak-transaction" "$STATE/flatpak-after" >> "$STATE/flatpak-added"
+    grep -vxFf "$STATE/flatpak-transaction" "$STATE/flatpak-after" >> "$STATE/flatpak-added" || true
     sort -u -o "$STATE/flatpak-added" "$STATE/flatpak-added"
     rm -f "$STATE/flatpak-transaction"
   fi
@@ -66,7 +71,11 @@ for u in bssbuild bsshub; do
 done
 # Root helpers are installed from the bundle; no source checkout on this PC is needed.
 install -d /usr/local/lib/bss /etc/bss /usr/local/share/bss /var/lib/bss
-install -m 755 "$B"/server/{account-new,instance-new.sh,bss-ctl,revo-setup,revo-shim,sober-window,cordial-join,cordial-hop,cordial-arrive,seat-hold} /usr/local/lib/bss/
+install -m 755 "$B"/server/{account-new,instance-new.sh,bss-ctl,macro-pick,revo-setup,revo-shim,sober-window,cordial-join,cordial-hop,cordial-arrive,seat-hold} /usr/local/lib/bss/
+# Aurex's scripts (the macro picked on the page decides which setup new accounts get)
+install -d /usr/local/lib/bss/aurex
+install -m 755 "$B"/server/aurex/{aurex-setup,aurex-alt,aurex-ctl,aurex-keep,aurex-openuri,aurex-close,cordial-hop,cordial-join} /usr/local/lib/bss/aurex/
+install -m 644 "$B/server/aurex/aurex-qurl.c" /usr/local/lib/bss/aurex/
 install -m 644 "$B/server/cordial-env" /usr/local/lib/bss/
 install -m 755 "$B/server/revo-alt1" /usr/local/sbin/revo-alt1
 install -d /usr/local/lib/bss/revo-bin
@@ -87,7 +96,8 @@ cp -a "$B/source/bss-macro" "$BUILD/bundle/"
 cp -a "$B/server/cordial" "$BUILD/bundle/"
 chown -R bssbuild:bssbuild "$BUILD"
 if [ -n "$old_wlroots" ]; then bash "$B/build-wlroots.sh"; fi
-as_build() { sudo -H -u bssbuild "$@"; }
+# env: Flatpak refuses --user when sudo runs it directly (Mint 22, Ubuntu 24.04)
+as_build() { sudo -H -u bssbuild env "$@"; }
 BUILD_PATH=$BUILD/.cargo/bin:/usr/local/bin:/usr/bin:/bin
 # Use distro Rust only if both compiler and Cargo are sufficiently recent.
 if ! as_build env PATH="$BUILD_PATH" python3 -c '
@@ -140,18 +150,18 @@ touch "$STATE/cordial-owned"
 bash "$B/build-cordial.sh"
 bash "$B/gpu-setup.sh"
 record_added
+visudo -cf "$B/system/sudoers"
 install -m 440 "$B/system/sudoers" /etc/sudoers.d/bsshub
-visudo -cf /etc/sudoers.d/bsshub
-install -m 644 "$B/system/bss-hub.service" /etc/systemd/system/bss-hub.service
+install -m 644 "$B/system/bss-hub.service" "$B/system/aurex-keep.service" /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable bss-hub.service
-systemctl restart bss-hub.service
+systemctl enable bss-hub.service aurex-keep.service
+systemctl restart bss-hub.service aurex-keep.service
 for _ in $(seq 30); do
   if curl --fail --silent http://127.0.0.1:8090/api/instances >/dev/null; then break; fi
   sleep 0.5
 done
 curl --fail --silent http://127.0.0.1:8090/api/instances >/dev/null
-echo 'Ready: open http://localhost:8090 on this PC. Read README.md before adding accounts.'
+echo 'Ready: open http://localhost:8090 on this PC, pick Aurex or Revolution Macro, then add accounts.'
 if [ -e /run/bss-reboot-needed ]; then
   echo 'REBOOT FIRST: NVIDIA modesetting was just turned on. Until you reboot, account screens stay black.'
 fi

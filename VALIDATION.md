@@ -1,48 +1,49 @@
-# Validation, 2026-12-07
+# Validation
 
-Run from the repository root:
+## Real install, 2026-12-12: v0.5.0 on Ubuntu 26.04
 
-```sh
-python install/debian-revo/check-bundle.py
-python install/debian-revo/check-bundle.py --leaks-only
-```
+A home server with a GTX 960 and NVIDIA driver 580 completed installation in
+6 minutes. The hub set up Aurex and Revolution Macro for their accounts.
+Both macros started. One Roblox account signed in and joined Bee Swarm.
+**Rejoin** took about 19 seconds. An in-place join took 13 to 16 seconds.
+The uninstall check found no BSS install leftovers.
 
-The checker applies every public-export leak expression, plus the requested
-extra expressions, case-insensitively to every file's bytes. Matches report only
-file/line/pattern number, never a matched value. Binary images and the delivery
-ZIP are included. The final leak run returned **zero hits**.
+Debian 13 ran an earlier version on a real PC with an RTX 3060 Ti.
+Debian 12 and Ubuntu 24.04 have offline coverage only.
 
-Completed here: Python source and embedded Python syntax, Node syntax for the
-dashboard and noVNC module, helper-file closure, source/dependency and asset
-checks, final bundle
-hashes. Package names were checked in both Debian suites (PACKAGE-CHECKS.md).
+## Full install in a container, 2026-12-12: v0.5.0 on Linux Mint 22.3
 
-**Bash validation is blocked here**, not passed: Git Bash failed to create its
-signal pipe inside the Windows sandbox (Win32 error 5). Automatic approval review
-rejected an outside-sandbox retry without a further reason. Shellcheck is not
-installed; no installation was attempted. The default checker runs `bash -n`
-on all 18 shell scripts. install.sh also validates all of them before changing
-the destination. On this host, `--skip-shell` runs the other checks explicitly.
+The complete installer ran in a Mint 22.3 container with systemd and no
+graphics device. It found three Mint problems, fixed before release: Flatpak
+refused `--user` under sudo, sway 1.9 refused to start, and a stuck helper
+blocked Aurex. After the fixes, one Aurex and one Revolution Macro account
+opened their screens and macros. The uninstaller left the package count as it
+was before (1007). No Roblox sign-in, and no real Mint PC with a graphics card.
 
-Unrun: Linux Rust tests/builds, complete Debian 12/13 installation and rerun,
-Cordial Flatpak build, isolated wlroots build/ABI, all GPUs, live account setup,
-Revo, reboot and uninstall. Nothing contacted a running
-game or the original machine. No repository files outside this folder changed.
+The OpenGL retry was checked on the Ubuntu server with Vulkan turned off.
 
-The archive excludes empty temporary directories. MANIFEST.sha256 covers the
-unpacked payload, excluding itself and the outer ZIP. SOURCE-FILES.tsv gives
-the original source revision's SHA-256 for each exported repository file.
+## Still untested
 
-## Offline test, 2026-12-08: Linux Mint 22.3, Ubuntu 26.04, Debian 13
+Still untested for v0.5.0 are long farming runs with either macro and a real
+driver installation by `nvidia-driver.sh`. A server without a desktop on
+someone else's PC and a VPS without a graphics card are also untested.
 
-`test/offline.sh` in Docker on each system: `linuxmintd/mint22.3-amd64` (Ubuntu
-24.04.5 base with Mint's own repository), `ubuntu:26.04` and `debian:trixie`. All
-three passed: the supported-system check (`distro.sh` accepts Mint 22, Ubuntu
-24.04/26.04 and Debian 12/13 and refuses Ubuntu 22.04, Debian 11 and Fedora),
-all 35 packages of `install.sh` resolve, bundle checks, build, unit tests (5
-screenshot replays skipped), hub API, page and X-BSS guard. Not covered by a
-container: systemd install, Cordial build, sway/wayvnc/GPU, Revo, sign-in.
+## Offline test, 2026-12-12: v0.5.0
 
-On a real PC: Debian 13 with an RTX 3060 Ti ran the hub, Cordial and Revo after
-NVIDIA driver 620.70.10 (GUIDE.md section 2 step 7). Mint and Ubuntu have not run
-on a real PC yet. Linux Mint 23 is not released: Mint's repository ends at 22.3.
+`test/offline.sh` passed in Docker on Debian 12 and 13, Ubuntu 26.04 and
+Mint 22.3. It checked the OS gate, package resolution, shell, Python and
+JavaScript syntax, helper files, hashes and privacy patterns. Builds, unit
+tests, the hub API and the header guard passed. Five screenshot replays
+were skipped. The picker refused an invalid upload, stored a 5 MB upload
+intact and verified Aurex 0.5.2 against its published checksum.
+
+Ubuntu 24.04 was covered by the OS gate. Mint 22.3 uses the Ubuntu 24.04 base
+with Mint's own repository. The containers did not test a live install.
+
+## Earlier checks
+
+On 2026-12-08, Mint 22.3, Ubuntu 26.04 and Debian 13 passed the earlier
+container suite. Debian 13 also ran Cordial and Revo with driver 620.70.10.
+
+On 2026-12-07, bundle hashes and the privacy check passed. Windows sandboxing
+blocked Git Bash, so shell syntax was checked later in the container suite.

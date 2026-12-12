@@ -74,5 +74,25 @@ grep -q '<script>' "$tmp/page.html"
 # Actions need the X-BSS header, so another website cannot press the buttons.
 status=$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST http://127.0.0.1:8090/api/instances/1/join)
 [ "$status" = 403 ] || { echo "POST without X-BSS returned $status, expected 403" >&2; exit 1; }
-echo "PASSED on $distro: supported-system check, package resolution, bundle checks, build, unit tests, hub API, page and X-BSS guard."
-echo 'SKIPPED: 5 screenshot replay tests (no captures shipped), systemd install/uninstall, Cordial build, Flatpak, sway/wayvnc/noVNC/GPU, Revo, Roblox sign-in.'
+
+echo '== Macro picker: macro-pick through the hub (this container is disposable: it writes /etc/bss, /var/lib/bss)'
+install -D -m 755 "$B/server/macro-pick" /usr/local/lib/bss/macro-pick
+rm -f /etc/bss/macro /var/lib/bss/RevolutionMacro.flatpak /var/lib/bss/aurex/Aurex.flatpak
+api() { curl --silent --show-error --max-time 900 -H 'X-BSS: 1' "$@"; }
+macro() { curl --fail --silent http://127.0.0.1:8090/api/macro | python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
+[ "$(macro macro)" = "" ] || { echo 'a fresh install should have no macro picked' >&2; exit 1; }
+status=$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST --data-binary @/dev/null http://127.0.0.1:8090/api/macro/revo)
+[ "$status" = 403 ] || { echo "macro POST without X-BSS returned $status, expected 403" >&2; exit 1; }
+# a fake Revo upload: Flatpak's 8-byte signature and 5 MB more (over axum's default 2 MB body limit)
+{ printf 'flatpak\0'; head -c 5000000 /dev/urandom; } > "$tmp/fake.flatpak"
+head -c 5000008 /dev/urandom > "$tmp/not.flatpak"
+status=$(api --output "$tmp/out" --write-out '%{http_code}' -X POST --data-binary @"$tmp/not.flatpak" http://127.0.0.1:8090/api/macro/revo-bundle)
+[ "$status" = 400 ] && [ ! -e /var/lib/bss/RevolutionMacro.flatpak ] || { echo "a non-Flatpak upload was not refused ($status)" >&2; exit 1; }
+api --fail -X POST --data-binary @"$tmp/fake.flatpak" http://127.0.0.1:8090/api/macro/revo-bundle; echo
+cmp "$tmp/fake.flatpak" /var/lib/bss/RevolutionMacro.flatpak
+[ "$(macro macro)" = revo ] && [ "$(macro revo_bundle)" = True ]
+api --fail -X POST http://127.0.0.1:8090/api/macro/aurex; echo
+[ "$(macro macro)" = aurex ] && [ "$(macro aurex_bundle)" = True ]
+echo 'Macro picker: PASS (none at first, X-BSS guard, non-Flatpak refused, 5 MB upload stored whole, Aurex downloaded and checksum-checked)'
+echo "PASSED on $distro: supported-system check, package resolution, bundle checks, build, unit tests, hub API, page, X-BSS guard and macro picker."
+echo 'SKIPPED: 5 screenshot replay tests (no captures shipped), systemd install/uninstall, Cordial build, Flatpak installs, sway/wayvnc/noVNC/GPU, Revo and Aurex running, Roblox sign-in.'

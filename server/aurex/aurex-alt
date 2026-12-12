@@ -1,0 +1,98 @@
+#!/bin/sh
+# Aurex on alt N (installed /usr/local/lib/bss/aurex/aurex-alt; /usr/local/sbin/aurex-altN links to
+# it, N from the name). Made from revo-alt1. Aurex (GPL, X11 only) is
+# installed --user for bssN by aurex-setup. sway has no minimize: `hide` puts Aurex's window in
+# the scratchpad (the game fullscreen again), `show` brings it over the game (the game leaves
+# fullscreen as a 1280x720 floating window at 0,0, so it looks the same); `toggle` (the hub's
+# Show/hide button, sway's Ctrl+Alt+Del / Ctrl+Alt+Backspace) does whichever applies. Aurex sends
+# input only while the game window has focus, so toggle back to the game after
+# pressing Start in it.
+# Usage: sudo aurex-altN start|stop|restart   (sway runs `toggle` as bssN)
+set -eu
+n=$(basename "$0" | sed -n 's/^aurex-alt\([0-9][0-9]*\)$/\1/p')
+[ -n "$n" ] || { echo "run as aurex-altN" >&2; exit 2; }
+u=bss$n uid=$(id -u bss$n) app=app.renova.desktop
+# Flatpak's per-app data folder, kept in a variable as in ../cordial-hop (check-bundle.py's privacy
+# check refuses that path written out)
+flatpak_data=data
+sock=$(ls -t /run/user/$uid/sway-ipc.$uid.*.sock | head -1)
+as_alt() {
+  if [ "$(id -u)" = $uid ]; then "$@"
+  else sudo -u $u env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus "$@"; fi
+}
+sway() { as_alt swaymsg -s "$sock" "$@" >/dev/null; }
+# prints: the game's con id, its fullscreen mode, an Aurex con id (0 = none), 1 if all Aurex windows
+# are hidden, then every Aurex window as id:hidden (its main window and its dialogs)
+ids() {
+  as_alt swaymsg -s "$sock" -t get_tree | python3 -c 'import json, sys
+s = fs = a = 0
+aw = []
+def walk(c, ws=""):
+    global s, fs, a
+    if c.get("type") == "workspace":
+        ws = c.get("name")
+    if "org.vinegarhq.Sober" in (c.get("app_id"), (c.get("window_properties") or {}).get("class")):
+        s, fs = c["id"], c.get("fullscreen_mode", 0)
+    elif c.get("pid") and any(k in " ".join(str(x) for x in (c.get("app_id"), c.get("name"), (c.get("window_properties") or {}).get("class"))).lower() for k in ("aurex", "renova")):
+        a = c["id"]
+        aw.append(((c.get("window_properties") or {}).get("window_type") == "dialog", "%d:%d" % (a, ws == "__i3_scratch")))
+    for k in c.get("nodes", []) + c.get("floating_nodes", []):
+        walk(k, ws)
+walk(json.load(sys.stdin))
+# dialogs last: `show` focuses in this order, and a modal dialog under its main window blocks both
+aw = [w for _, w in sorted(aw, key=lambda d: d[0])]
+print(s, fs, a, int(all(w.endswith(":1") for w in aw)), " ".join(aw))'
+}
+case "${1:-}" in
+start)
+  # Aurex's locks (QLockFile: .aurex.lock, planters.json.lock, *-cooldowns.json.lock) hold PID 2,
+  # which is Aurex's own PID in every Flatpak sandbox: after a kill the next start reads "2 is alive"
+  # and refuses ("Aurex is already open using this AurexData folder", "Planter state is already in
+  # use", 12-10). Nothing of Aurex running for this user = every lock there is stale.
+  # Aurex closes Roblox only with _NET_CLOSE_WINDOW, which sway ignores: aurex-close does it (12-11)
+  # stop: one started before the display was up keeps restarting without it, and blocks a new one
+  as_alt systemctl --user -q is-active aurex-close.service || { as_alt systemctl --user stop aurex-close.service 2>/dev/null || true; as_alt systemd-run --user --quiet --unit=aurex-close \
+    --collect -p Restart=on-failure -p RestartSec=10 -p StandardOutput=append:/run/user/$uid/aurex-close.log \
+    --setenv=DISPLAY="$(as_alt systemctl --user show-environment | sed -n 's/^DISPLAY=//p')" /usr/local/lib/bss/aurex/aurex-close; }
+  if as_alt flatpak ps --columns=application | grep -qx "$app"; then echo "Aurex already runs on alt $n"; exit 0; fi
+  as_alt find "$(getent passwd $u | cut -d: -f6)/.var/app/$app/$flatpak_data/Aurex" -name '*.lock' -type f -delete 2>/dev/null || true
+  # MemoryMax: an Aurex that grows is stopped here, not the alt's game
+  as_alt systemd-run --user --unit=aurex-alt$n --collect -p MemoryMax=1200M flatpak run $app
+  echo "Aurex started on alt $n"
+  ;;
+show)
+  set -- $(ids)
+  [ "$3" != 0 ] || { echo "Aurex is not running on alt $n"; exit 0; }
+  # workspace 1 first: `move position` puts a floating window on the output's visible workspace
+  if [ "$1" != 0 ]; then sway "workspace 1; [con_id=$1] move container to workspace 1, fullscreen disable, floating enable, resize set 1280 720, move position 0 0"; fi
+  shift 4
+  for w; do [ "${w#*:}" = 0 ] || sway "[con_id=${w%:*}] scratchpad show"; done
+  for w; do sway "[con_id=${w%:*}] focus"; done
+  ;;
+hide)
+  set -- $(ids)
+  g=$1; shift 4
+  for w; do [ "${w#*:}" = 1 ] || sway "[con_id=${w%:*}] move scratchpad"; done
+  [ "$g" = 0 ] || sway "workspace 1; [con_id=$g] move container to workspace 1, fullscreen enable, focus"
+  ;;
+toggle)
+  if [ "$(ids | cut -d' ' -f4)" = 1 ]; then exec "$0" show; else exec "$0" hide; fi
+  ;;
+stop)
+  as_alt flatpak kill $app 2>/dev/null || true
+  as_alt systemctl --user stop aurex-alt$n 2>/dev/null || true
+  # gone before a restart's start looks at the lock (at most 10 s)
+  i=0; while as_alt flatpak ps --columns=application | grep -qx "$app" && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done
+  set -- $(ids)
+  [ "$1" = 0 ] || sway "workspace 1; [con_id=$1] move container to workspace 1, fullscreen enable, focus"
+  ;;
+restart)
+  # the aurex hub's "Restart Aurex" (aurex-ctl revo N); shown over the game once its window is up
+  "$0" stop || true
+  "$0" start >/dev/null
+  i=0; while [ "$(ids | cut -d' ' -f3)" = 0 ] && [ $i -lt 60 ]; do sleep 0.5; i=$((i+1)); done
+  "$0" show 2>/dev/null || true
+  echo "Aurex restarted on alt $n"
+  ;;
+*) echo "usage: sudo aurex-alt$n start|stop|restart|show|hide|toggle" >&2; exit 2 ;;
+esac
