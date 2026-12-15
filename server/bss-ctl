@@ -13,6 +13,7 @@
 #   An Aurex alt (/etc/bss/aurex-N, aurex-setup) has join, revo and link-status done by aurex-ctl.
 #   thumb N        a small picture of the alt's screen on stdout (the hub's card)
 #   link-set N     save this alt's private server link from one line on stdin (empty: remove it)
+#   graphics N     Roblox graphics quality from one line on stdin (1-10, 0 = Automatic), kept across kills
 #   link-status N  say which kind of link the alt joins with (never the link)
 #   link-get N     the alt's own link on stdout (the hub's Copy link button; never the shared link)
 # Per alt: /etc/bss/runtime-N = sober | cordial.  /etc/bss/cordial-branch = Flatpak branch for Cordial
@@ -192,6 +193,28 @@ case "$verb" in
     chmod 600 "$tmp"
     mv -f "$tmp" "$f"
     echo "saved for alt $n ($kind); used from its next join" ;;
+  graphics)
+    # One line on stdin: Roblox's graphics quality, 1 (lowest) to 10, or 0 for Automatic. Roblox saves a
+    # level changed in its own menu only when it closes itself. Rejoin, a macro's hop and a PC restart
+    # kill it, so the old level came back at every start (tester, 2026-12-15). Written here with the game
+    # closed, Roblox reads it at each start and keeps it.
+    line=""
+    IFS= read -r -n 4 line || true
+    [[ "$line" =~ ^([0-9]|10)$ ]] || { echo "graphics: 1 (lowest) to 10, or 0 for Automatic" >&2; exit 2; }
+    . /usr/local/lib/bss/cordial-env
+    # the profile's data/files/appData (a glob: only that profile folder has files/)
+    f=$(echo "$(getent passwd "$u" | cut -d: -f6)/$CORDIAL_PROFILES"/default/*/files/appData/GlobalBasicSettings_13.xml)
+    [ "$runtime" = cordial ] && [ -f "$f" ] || { echo "start this account's game once first" >&2; exit 2; }
+    running=no
+    if systemctl --user -M "$u@" -q is-active game.service; then running=yes; "$0" stop "$n" >/dev/null; sleep 2; fi
+    runuser -u "$u" -- sed -i -E "s|(<token name=\"SavedQualityLevel\">)[0-9]+<|\1$line<|" "$f"
+    grep -q "<token name=\"SavedQualityLevel\">$line<" "$f" || { echo "Roblox's settings file has no graphics level" >&2; exit 1; }
+    if [ "$running" = yes ]; then
+      "$0" join "$n" >/dev/null
+      echo "alt $n: graphics $line; its game restarts with it"
+    else
+      echo "alt $n: graphics $line from its next start"
+    fi ;;
   link-status)
     # which link this alt joins with, by kind only
     own=no
@@ -202,5 +225,5 @@ case "$verb" in
     elif [ "$own" = yes ]; then echo "Own link set ($k)"
     else echo "Shared link ($k), as every alt without its own"; fi ;;
   *)
-    echo "usage: bss-ctl join|join-public|stop|restart|revo|link-set|link-status N [noarrive] | link-get N" >&2; exit 2 ;;
+    echo "usage: bss-ctl join|join-public|stop|restart|revo|link-set|link-status|graphics N [noarrive] | link-get N" >&2; exit 2 ;;
 esac

@@ -335,6 +335,12 @@ Use this reference for Debian, NVIDIA and troubleshooting.
    its own link to the clipboard and briefly changes to **Copied**. Keep
    that link private.
 
+   To lower an account's graphics, use the card's **Graphics** button, not
+   Roblox's own menu. Roblox keeps a level from its menu only when it closes
+   itself, and the hub's Rejoin, macro hops and restarts close it by force.
+   Type 1 (lowest) to 10, or 0 for Automatic. A running game restarts with
+   the new level, and every later start keeps it.
+
 5. **Click Rejoin to enter Bee Swarm Simulator.** Confirm the prompt. The
    button opens Cordial's launcher if Roblox still needs downloading.
    Otherwise it starts or restarts Roblox into Bee Swarm with the applicable

@@ -4,6 +4,7 @@
 //!   POST /api/instances/{n}/{v}  join | stop | restart | revo (restart its macro) via `bss-ctl`
 //!                                (needs header `X-BSS: 1`, so other websites can't trigger it)
 //!   GET|POST /api/instances/{n}/server-link   the alt's private server link, write-only
+//!   POST /api/instances/{n}/graphics      Roblox graphics level {"level": "0".."10"}, kept across kills
 //!   GET  /api/link/{n}           the alt's own link for the Copy link button
 //!                                (needs `X-BSS: 1`: another site's page cannot read it)
 //!   POST /api/accounts           add an account slot (`account-new`) with the picked macro
@@ -299,6 +300,18 @@ async fn link_set(Path(n): Path<u32>, headers: HeaderMap, Json(body): Json<HashM
     ctl_line(&["link-set", &n.to_string()], link).await.into_response()
 }
 
+/// The card's Graphics button: Roblox's graphics level, kept across kills (`bss-ctl graphics N`).
+async fn graphics_set(Path(n): Path<u32>, headers: HeaderMap, Json(body): Json<HashMap<String, Value>>) -> Response {
+    if !guarded(&headers) {
+        return (StatusCode::FORBIDDEN, "missing X-BSS header").into_response();
+    }
+    if !discover().iter().any(|i| i.n == n) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let level = body.get("level").and_then(Value::as_str).unwrap_or("").trim();
+    ctl_line(&["graphics", &n.to_string()], level).await.into_response()
+}
+
 /// The page's Copy link button (the user's wish, 12-05): an alt's own private server link
 /// (`bss-ctl link-get N`, never the shared one). Only with `X-BSS: 1`: a custom header
 /// makes another site's fetch need a CORS preflight this hub never grants, so only our page reads it.
@@ -418,6 +431,7 @@ async fn main() -> Result<()> {
         .route("/api/macro/{name}", post(macro_pick))
         .route("/api/instances/{n}/{verb}", post(action))
         .route("/api/instances/{n}/server-link", get(link_get).post(link_set))
+        .route("/api/instances/{n}/graphics", post(graphics_set))
         .route("/api/link/{n}", get(link_copy))
         .route("/thumb/{n}", get(thumb))
         .route("/vnc/{n}", get(vnc))

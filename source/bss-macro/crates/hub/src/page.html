@@ -95,7 +95,7 @@ function card(i) {
     <a class="view" href="/novnc/vnc.html?path=/vnc/${i.n}&autoconnect=true&resize=scale&reconnect=true" target="_blank" rel="noopener"
        aria-label="Open the viewer of ${esc(i.label)}"><img alt="${esc(i.label)}'s screen"></a>
     <div class="bottom"><span class="muted" data-mem></span>
-      <button data-verb="join">Rejoin</button><button data-link>Server link</button><button data-copy>Copy link</button>
+      <button data-verb="join">Rejoin</button><button data-link>Server link</button><button data-copy>Copy link</button><button data-gfx>Graphics</button>
       <button data-revo hidden>Start ${esc(i.macro || 'Revo')}</button></div>`;
   const copy = el.querySelector('[data-copy]');
   copy.onclick = () => copyLink(i.n, copy);
@@ -119,6 +119,12 @@ function card(i) {
     const link = prompt(`${i.label}: ${now}\n\nPaste a new private server link (empty removes it; the link is never shown again):`);
     if (link === null) return;
     const r = await post(`/api/instances/${i.n}/server-link`, {link});
+    alert(await r.text());
+  };
+  el.querySelector('[data-gfx]').onclick = async () => {
+    const level = prompt(`${i.label}: Roblox graphics quality, 1 (lowest) to 10, or 0 for Automatic.\nKept on every start; a running game restarts with it.`);
+    if (level === null) return;
+    const r = await post(`/api/instances/${i.n}/graphics`, {level});
     alert(await r.text());
   };
   grid.appendChild(el);
