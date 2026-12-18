@@ -14,6 +14,9 @@
 #   thumb N        a small picture of the alt's screen on stdout (the hub's card)
 #   link-set N     save this alt's private server link from one line on stdin (empty: remove it)
 #   graphics N     Roblox graphics quality from one line on stdin (1-10, 0 = Automatic), kept across kills
+#   The dev-mode console's: macro-stop N (close the macro), log N (recent lines, codes masked),
+#   roblox-reinstall N (Cordial downloads Roblox again; sign-in stays), macro-install N / macro-remove N
+#   (the picked macro on or off this alt), account-remove N (the account, its home and sign-in).
 #   link-status N  say which kind of link the alt joins with (never the link)
 #   link-get N     the alt's own link on stdout (the hub's Copy link button; never the shared link)
 # Per alt: /etc/bss/runtime-N = sober | cordial.  /etc/bss/cordial-branch = Flatpak branch for Cordial
@@ -215,6 +218,75 @@ case "$verb" in
     else
       echo "alt $n: graphics $line from its next start"
     fi ;;
+  macro-stop)
+    # the console's /stopmacro: the alt's macro closes, its settings stay
+    [ ! -e "/etc/bss/aurex-$n" ] || exec /usr/local/lib/bss/aurex/aurex-ctl close-macro "$n"
+    [ -e "/etc/bss/x11-$n" ] && [ -x "/usr/local/sbin/revo-alt$n" ] || { echo "alt $n has no macro" >&2; exit 2; }
+    "/usr/local/sbin/revo-alt$n" stop
+    echo "closed Revo on alt $n; Start Revo opens it again" ;;
+  log)
+    # the console's /log: recent lines for this alt; private server codes and cookies masked
+    [ ! -e "/etc/bss/aurex-$n" ] || exec /usr/local/lib/bss/aurex/aurex-ctl logs "$n"
+    {
+      echo "== Revo's joins and hops (revo-shim)"
+      tail -n 15 "/run/user/$uid/bss-revo-shim.log" 2>/dev/null || true
+      echo; echo "== game and macro (alt's journal, Android V/D/I/W lines left out)"
+      journalctl _UID="$uid" --no-pager -o short-iso -n 3000 | grep -v -E ' [VDIW]/[A-Za-z]' | tail -n 60
+    } | sed -E -e 's/((link|Link|access|Access)Code=)[A-Za-z0-9_-]+/\1.../g' -e 's/([?&]code=)[A-Za-z0-9_-]+/\1.../g' \
+      -e 's/_\|WARNING:[^ "]*/(cookie)/g' -e 's/(ROBLOSECURITY[=:" ]+)[^ ";]+/\1.../g' ;;
+  roblox-reinstall)
+    # the console's /reinstallroblox: Roblox's download goes, so Cordial downloads it again. The sign-in
+    # and settings live in the profile, which stays.
+    [ "$runtime" = cordial ] || { echo "only Cordial accounts" >&2; exit 2; }
+    . /usr/local/lib/bss/cordial-env
+    "$0" stop "$n" >/dev/null
+    runuser -u "$u" -- rm -rf "$(getent passwd "$u" | cut -d: -f6)/${CORDIAL_PROFILES%/profiles}/builds"
+    "$0" join "$n" >/dev/null
+    echo "alt $n: Roblox removed. Open its Screen and click Download Roblox." ;;
+  macro-install)
+    # the console's /installmacro: the macro picked on the page, on this alt (as account-new does)
+    m=$(/usr/local/lib/bss/macro-pick get)
+    case "$m" in
+      aurex) /usr/local/lib/bss/aurex/aurex-setup "$n" ;;
+      revo)
+        [ ! -e "/etc/bss/aurex-$n" ] || { echo "alt $n has Aurex: /removemacro first" >&2; exit 2; }
+        /usr/local/lib/bss/revo-setup "$n" ;;
+      *) echo "pick a macro at the top of the page first" >&2; exit 2 ;;
+    esac
+    echo "If its game closed, Rejoin it." ;;
+  macro-remove)
+    # the console's /removemacro: the macro's Flatpak leaves this alt (its settings stay in the alt's
+    # home, so /installmacro brings them back); the game keeps the alt's X11 setup
+    if [ -e "/etc/bss/aurex-$n" ]; then
+      /usr/local/lib/bss/aurex/aurex-ctl close-macro "$n" >/dev/null
+      as_user flatpak uninstall --user --noninteractive -y app.renova.desktop >/dev/null 2>&1 || true
+      rm -f "/etc/bss/aurex-$n" "/usr/local/sbin/aurex-alt$n" "/run/aurex-stopped-$n"
+      echo "Aurex removed from alt $n"
+    elif [ -e "/etc/bss/x11-$n" ]; then
+      "/usr/local/sbin/revo-alt$n" stop >/dev/null 2>&1 || true
+      as_user flatpak uninstall --user --noninteractive -y com.revolutionmacro.RevolutionMacro >/dev/null 2>&1 || true
+      rm -f "/etc/bss/x11-$n" "/etc/bss/revo-cordial-$n"
+      [ "$n" = 1 ] || rm -f "/usr/local/sbin/revo-alt$n"  # revo-alt1 is the file the others link to
+      echo "Revo removed from alt $n. Rejoin it."
+    else
+      echo "alt $n has no macro" >&2; exit 2
+    fi ;;
+  account-remove)
+    # the console's /remove: this account goes as uninstall.sh removes accounts (Linux user, home with
+    # its Roblox sign-in and macro settings). Only accounts this bundle made, with their recorded UID.
+    STATE=/var/lib/bss/debian-revo
+    [ "$(cat "$STATE/accounts/$u" 2>/dev/null)" = "$uid" ] && [ "$(getent passwd "$u" | cut -d: -f6)" = "/home/$u" ] \
+      || { echo "$u was not made by this hub; not removed" >&2; exit 2; }
+    "$0" stop "$n" >/dev/null 2>&1 || true
+    loginctl disable-linger "$u"
+    loginctl terminate-user "$u" 2>/dev/null || true
+    systemctl stop "user@$uid.service" 2>/dev/null || true
+    pkill -KILL -u "$u" 2>/dev/null || true
+    userdel --remove "$u" 2>/dev/null || { sleep 2; userdel --remove "$u"; }
+    rm -f /etc/bss/{runtime,x11,aurex,revo-cordial,label,server-link}-"$n" "/run/aurex-stopped-$n" \
+      "$STATE/accounts/$u" "$STATE/accounts/$u.ready" "/usr/local/sbin/aurex-alt$n"
+    [ "$n" = 1 ] || rm -f "/usr/local/sbin/revo-alt$n"
+    echo "alt $n removed" ;;
   link-status)
     # which link this alt joins with, by kind only
     own=no
@@ -225,5 +297,5 @@ case "$verb" in
     elif [ "$own" = yes ]; then echo "Own link set ($k)"
     else echo "Shared link ($k), as every alt without its own"; fi ;;
   *)
-    echo "usage: bss-ctl join|join-public|stop|restart|revo|link-set|link-status|graphics N [noarrive] | link-get N" >&2; exit 2 ;;
+    echo "usage: bss-ctl join|join-public|stop|restart|revo|link-set|link-status|graphics|macro-stop|log|roblox-reinstall|macro-install|macro-remove|account-remove N [noarrive] | link-get N" >&2; exit 2 ;;
 esac

@@ -1,8 +1,10 @@
 //! bss-hub: a light viewer for every alt.
 //!   GET  /                       the page: one live thumbnail per alt; a click opens its viewer
 //!   GET  /api/instances          status JSON (client running, its memory, the host)
-//!   POST /api/instances/{n}/{v}  join | stop | restart | revo (restart its macro) via `bss-ctl`
+//!   POST /api/instances/{n}/{v}  join | stop | restart | revo (restart its macro) and the dev-mode
+//!                                console's verbs (ACTIONS) via `bss-ctl`
 //!                                (needs header `X-BSS: 1`, so other websites can't trigger it)
+//!   POST /api/admin/{v}          update | uninstall | status via `hub-admin` (needs `X-BSS: 1`)
 //!   GET|POST /api/instances/{n}/server-link   the alt's private server link, write-only
 //!   POST /api/instances/{n}/graphics      Roblox graphics level {"level": "0".."10"}, kept across kills
 //!   GET  /api/link/{n}           the alt's own link for the Copy link button
@@ -41,6 +43,9 @@ use tower_http::services::ServeDir;
 
 const CTL: &str = "/usr/local/lib/bss/bss-ctl";
 const PICK: &str = "/usr/local/lib/bss/macro-pick";
+const ADMIN: &str = "/usr/local/lib/bss/hub-admin";
+/// The card buttons' and the dev-mode console's `bss-ctl` verbs
+const ACTIONS: [&str; 10] = ["join", "stop", "restart", "revo", "macro-stop", "log", "roblox-reinstall", "macro-install", "macro-remove", "account-remove"];
 /// An uploaded Revo Flatpak's limit, as macro-pick's (Revo 2026-12 is about 50 MB)
 const BUNDLE_MAX: usize = 300 * 1024 * 1024;
 
@@ -166,11 +171,14 @@ async fn list(State(app): State<Arc<App>>) -> Json<Value> {
         out.push(json!({
             "n": inst.n, "label": inst.label, "runtime": inst.runtime,
             "session_up": vnc, "client_running": client, "client_mem_mb": mem_mb, "screen": screen,
-            "revo": std::path::Path::new(&format!("/usr/local/sbin/{}-alt{}", macro_name.to_lowercase(), inst.n)).exists(),
+            // revo-alt1 is on every PC: a Revo alt is one revo-setup marked (x11-N)
+            "revo": std::path::Path::new(&format!("/usr/local/sbin/{}-alt{}", macro_name.to_lowercase(), inst.n)).exists()
+                && (macro_name == "Aurex" || std::path::Path::new(&format!("/etc/bss/x11-{}", inst.n)).exists()),
             "revo_running": revo_running, "macro": macro_name,
         }));
     }
-    Json(json!({ "host": host().await, "instances": out }))
+    let version = std::fs::read_to_string("/usr/local/share/bss/version").map(|s| s.trim().to_string()).ok();
+    Json(json!({ "host": host().await, "instances": out, "version": version }))
 }
 
 // ------------------------------------------------------------------ thumbnails
@@ -351,13 +359,28 @@ async fn action(Path((n, verb)): Path<(u32, String)>, headers: HeaderMap) -> Res
     if !guarded(&headers) {
         return (StatusCode::FORBIDDEN, "missing X-BSS header").into_response();
     }
-    if !["join", "stop", "restart", "revo"].contains(&verb.as_str()) {
-        return (StatusCode::BAD_REQUEST, "verbs: join, stop, restart, revo").into_response();
+    if !ACTIONS.contains(&verb.as_str()) {
+        return (StatusCode::BAD_REQUEST, format!("verbs: {}", ACTIONS.join(", "))).into_response();
     }
     if !discover().iter().any(|i| i.n == n) {
         return StatusCode::NOT_FOUND.into_response();
     }
     match Command::new("sudo").args(["-n", CTL, &verb, &n.to_string()]).output().await {
+        Ok(o) if o.status.success() => (StatusCode::OK, String::from_utf8_lossy(&o.stdout).to_string()).into_response(),
+        Ok(o) => (StatusCode::INTERNAL_SERVER_ERROR, String::from_utf8_lossy(&o.stderr).to_string()).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+/// The Update now button and the console's /update, /uninstall, /updatelog: `hub-admin VERB`.
+async fn admin(Path(verb): Path<String>, headers: HeaderMap) -> Response {
+    if !guarded(&headers) {
+        return (StatusCode::FORBIDDEN, "missing X-BSS header").into_response();
+    }
+    if !["update", "uninstall", "status"].contains(&verb.as_str()) {
+        return (StatusCode::BAD_REQUEST, "verbs: update, uninstall, status").into_response();
+    }
+    match Command::new("sudo").args(["-n", ADMIN, &verb]).output().await {
         Ok(o) if o.status.success() => (StatusCode::OK, String::from_utf8_lossy(&o.stdout).to_string()).into_response(),
         Ok(o) => (StatusCode::INTERNAL_SERVER_ERROR, String::from_utf8_lossy(&o.stderr).to_string()).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
@@ -432,6 +455,7 @@ async fn main() -> Result<()> {
         .route("/api/instances/{n}/{verb}", post(action))
         .route("/api/instances/{n}/server-link", get(link_get).post(link_set))
         .route("/api/instances/{n}/graphics", post(graphics_set))
+        .route("/api/admin/{verb}", post(admin))
         .route("/api/link/{n}", get(link_copy))
         .route("/thumb/{n}", get(thumb))
         .route("/vnc/{n}", get(vnc))

@@ -5,7 +5,7 @@ set -euo pipefail
 [ "$EUID" = 0 ] || { echo 'Run: sudo bash install.sh' >&2; exit 1; }
 B=$(cd -- "$(dirname -- "$0")" && pwd)
 # Fail before installation if any shipped shell script is malformed.
-for script in "$B"/*.sh "$B"/server/{account-new,instance-new.sh,bss-ctl,macro-pick,revo-setup,revo-shim,revo-alt1,sober-window,cordial-env,cordial-join,cordial-hop,cordial-arrive,seat-hold} \
+for script in "$B"/*.sh "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,revo-alt1,sober-window,cordial-env,cordial-join,cordial-hop,cordial-arrive,seat-hold} \
     "$B"/server/aurex/{aurex-setup,aurex-alt,aurex-ctl,aurex-keep,cordial-hop,cordial-join}; do
   bash -n "$script"
 done
@@ -71,12 +71,15 @@ for u in bssbuild bsshub; do
 done
 # Root helpers are installed from the bundle; no source checkout on this PC is needed.
 install -d /usr/local/lib/bss /etc/bss /usr/local/share/bss /var/lib/bss
-install -m 755 "$B"/server/{account-new,instance-new.sh,bss-ctl,macro-pick,revo-setup,revo-shim,sober-window,cordial-join,cordial-hop,cordial-arrive,seat-hold} /usr/local/lib/bss/
+install -m 755 "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,sober-window,cordial-join,cordial-hop,cordial-arrive,seat-hold} /usr/local/lib/bss/
 # Aurex's scripts (the macro picked on the page decides which setup new accounts get)
 install -d /usr/local/lib/bss/aurex
 install -m 755 "$B"/server/aurex/{aurex-setup,aurex-alt,aurex-ctl,aurex-keep,aurex-openuri,aurex-close,cordial-hop,cordial-join} /usr/local/lib/bss/aurex/
 install -m 644 "$B/server/aurex/aurex-qurl.c" /usr/local/lib/bss/aurex/
 install -m 644 "$B/server/cordial-env" /usr/local/lib/bss/
+# The dev-mode console's /uninstall runs this copy (hub-admin); the hub shows VERSION for its update check.
+install -m 755 "$B/uninstall.sh" /usr/local/lib/bss/uninstall.sh
+install -m 644 "$B/VERSION" /usr/local/share/bss/version
 install -m 755 "$B/server/revo-alt1" /usr/local/sbin/revo-alt1
 install -d /usr/local/lib/bss/revo-bin
 for cmd in flatpak xdg-open pgrep pkill; do ln -sfn ../revo-shim "/usr/local/lib/bss/revo-bin/$cmd"; done

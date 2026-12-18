@@ -52,7 +52,7 @@ done
 rm -f /usr/local/bin/bss-hub /usr/local/bin/bssctl /usr/local/sbin/revo-alt[1-6] /usr/local/sbin/aurex-alt[1-6] /run/aurex-stopped-[1-6]
 rm -rf /usr/local/lib/bss /usr/local/share/bss /etc/bss
 rm -f /var/lib/bss/RevolutionMacro.flatpak /var/log/bss-debian-revo-install.log
-rm -rf /var/lib/bss/aurex
+rm -rf /var/lib/bss/aurex /var/lib/bss/update
 # NVIDIA modesetting, only if gpu-setup.sh turned it on (takes effect after the next reboot).
 if [ -e "$STATE/modeset-created" ]; then
   rm -f /etc/modprobe.d/bss-nvidia-drm-modeset.conf

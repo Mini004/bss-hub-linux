@@ -612,6 +612,22 @@ Use this reference for Debian, NVIDIA and troubleshooting.
 
 ## 9. Update or uninstall
 
+The top of the hub page shows the installed version. It says **Up to date!**,
+or shows an **Update now** button when GitHub has a newer release. Update now
+downloads that release and runs its installer in the background (5 to 15
+minutes). Games keep running, and the page reloads when the hub is back.
+`/updatelog` in the console shows how far it got. Hubs older than v0.5.3 have
+no button: update them once with the command below.
+
+**Dev mode** (top right) opens a console. Type `/help` for its commands.
+`/alt1` picks alt 1; the commands after it act on that alt, for example
+`/closeroblox`, `/openroblox`, `/graphics 2`, `/log` or `/screenshot`. One
+command for one alt also works as `alt1/closeroblox`, and `/all` picks every
+alt for the commands marked with `*`. `/installmacro`, `/removemacro`,
+`/reinstallroblox`, `/remove` (delete one account) and `/uninstall` (delete
+everything) ask you to type a word first. The console keeps its history and
+the picked alt in this browser.
+
 1. **Rerun the installer to apply a newer bundle or repair this one.**
    Open a terminal in the unpacked bundle you want to install. Use the
    same command as for the original installation. It rebuilds or reuses

@@ -35,12 +35,21 @@
   .pick input[type=file] { display: block; margin: 0 0 10px; max-width: 100%; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #1d1d1b; }
   button:disabled { opacity: .55; cursor: default; }
+  #console pre { margin: 8px 0; max-height: 360px; overflow: auto; white-space: pre-wrap; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+  #console pre img { display: block; max-width: 480px; width: 100%; margin: 4px 0; }
+  #console form { display: flex; gap: 6px; align-items: center; }
+  #console label { font: 13px ui-monospace, Menlo, Consolas, monospace; color: var(--accent); white-space: nowrap; }
+  #console input { flex: 1; font: 13px ui-monospace, Menlo, Consolas, monospace; padding: 5px 8px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
 </style>
 </head>
 <body>
 <header>
   <h1>BSS Hub</h1>
   <span><span class="chip" id="macro-now">…</span> <button id="macro-change" hidden>Change macro</button>
+    <span class="chip" id="version">…</span> <button id="update" hidden>Update now</button>
+    <button id="dev" aria-pressed="false">Dev mode</button>
     <span class="chip" id="host">connecting…</span></span>
 </header>
 <section id="macro" aria-labelledby="macro-title" hidden>
@@ -61,6 +70,13 @@
     </div>
   </div>
   <span id="macro-status" role="status" class="muted"></span>
+</section>
+<section id="console" aria-labelledby="console-title" hidden>
+  <h2 id="console-title">Console</h2>
+  <span class="muted">Type /help. /alt1 picks alt 1 for the commands after it. History and the picked alt are kept in this browser.</span>
+  <pre id="out" role="log" aria-live="polite"></pre>
+  <form id="cmd-form"><label for="cmd" id="cmd-prompt">hub&gt;</label>
+    <input id="cmd" autocomplete="off" spellcheck="false" placeholder="/help"><button>Run</button></form>
 </section>
 <main id="grid" aria-label="Alts"></main>
 <section aria-label="Add an account">
@@ -95,7 +111,7 @@ function card(i) {
     <a class="view" href="/novnc/vnc.html?path=/vnc/${i.n}&autoconnect=true&resize=scale&reconnect=true" target="_blank" rel="noopener"
        aria-label="Open the viewer of ${esc(i.label)}"><img alt="${esc(i.label)}'s screen"></a>
     <div class="bottom"><span class="muted" data-mem></span>
-      <button data-verb="join">Rejoin</button><button data-link>Server link</button><button data-copy>Copy link</button><button data-gfx>Graphics</button>
+      <button data-verb="join">Rejoin</button><button data-close>Close</button><button data-link>Server link</button><button data-copy>Copy link</button><button data-gfx>Graphics</button>
       <button data-revo hidden>Start ${esc(i.macro || 'Revo')}</button></div>`;
   const copy = el.querySelector('[data-copy]');
   copy.onclick = () => copyLink(i.n, copy);
@@ -112,6 +128,11 @@ function card(i) {
   el.querySelector('[data-verb]').onclick = async () => {
     if (!confirm(`Restart ${i.label}'s game into its server?`)) return;
     const r = await post(`/api/instances/${i.n}/join`);
+    alert(await r.text());
+  };
+  el.querySelector('[data-close]').onclick = async () => {
+    if (!confirm(`Close Roblox on ${i.label}? Rejoin opens it again.`)) return;
+    const r = await post(`/api/instances/${i.n}/stop`);
     alert(await r.text());
   };
   el.querySelector('[data-link]').onclick = async () => {
@@ -138,7 +159,9 @@ async function refresh() {
   try {
     const d = await fetch('/api/instances').then(r => r.json());
     const h = d.host;
+    if (d.version !== installed) { installed = d.version; updateCheck(); }
     document.getElementById('host').textContent = `RAM ${(h.mem_avail_mb / 1024).toFixed(1)} of ${(h.mem_total_mb / 1024).toFixed(1)} GB free · load ${h.load1.toFixed(1)}` + (h.gpu ? ' · ' + h.gpu : '');
+    last = d.instances;
     for (const i of d.instances) {
       const c = card(i);
       const inGame = i.screen && i.screen.in_bss;
@@ -172,6 +195,7 @@ function thumbs() {
 // The macro new accounts get (macro-pick): the picker shows until one is picked, then on "Change macro".
 const NAMES = {aurex: 'Aurex', revo: 'Revolution Macro'};
 let macro = {};
+let installed;  // this hub's version (/usr/local/share/bss/version); null on hubs before v0.5.3
 async function macroRefresh() {
   try { macro = await fetch('/api/macro').then(r => r.ok ? r.json() : {}); } catch (e) { macro = {}; }
   document.getElementById('macro-now').textContent = macro.macro ? `Macro: ${NAMES[macro.macro] || macro.macro}` : 'No macro picked yet';
@@ -212,6 +236,133 @@ document.getElementById('add').onclick = async () => {
   s.textContent = r.ok ? `Added alt ${(await r.json()).n}: open its viewer and sign in.` : await r.text();
   refresh();
 };
+
+// Update check (the tester's wish, 12-18): this hub's version against the latest GitHub release, once
+// per page load; "Update now" runs hub-admin update (download, install.sh, hub restart).
+const REPO = 'Mini004/bss-hub-linux';
+let latest = null, updating = false;
+const newer = (a, b) => {  // is version a above b ("0.5.10" > "0.5.9")
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let k = 0; k < Math.max(x.length, y.length); k++) if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) > (y[k] || 0);
+  return false;
+};
+async function updateCheck() {
+  const chip = document.getElementById('version'), btn = document.getElementById('update');
+  if (updating && installed && latest && !newer(latest, installed)) location.reload();  // the update finished
+  if (!latest) {
+    try { latest = (await fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then(r => r.json())).tag_name.replace(/^v/, ''); }
+    catch (e) { latest = null; }
+  }
+  const have = installed || '?';
+  if (updating) { chip.textContent = `Updating from v${have}…`; btn.hidden = true; return; }
+  if (!latest) { chip.textContent = `v${have} · update check failed`; btn.hidden = true; return; }
+  const behind = !installed || newer(latest, installed);
+  chip.textContent = behind ? `v${have} · v${latest} available` : `v${have} · Up to date!`;
+  chip.className = 'chip ' + (behind ? 'bad' : 'ok');
+  btn.hidden = !behind;
+}
+async function startUpdate() {
+  if (!confirm(`Update the hub to v${latest}? It downloads and builds for 5 to 15 minutes, then the hub restarts. Games keep running.`)) return '';
+  const r = await post('/api/admin/update');
+  const t = await r.text();
+  if (r.ok) { updating = true; updateCheck(); }
+  return t;
+}
+document.getElementById('update').onclick = async () => { const t = await startUpdate(); if (t) alert(t); };
+
+// Dev mode console (12-18): Natro's remote commands, for this hub. The page only calls the hub's own API;
+// nothing runs in the background.
+const out = document.getElementById('out'), cmdIn = document.getElementById('cmd');
+const store = {get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+               set: (k, v) => localStorage.setItem(k, JSON.stringify(v))};
+let alt = store.get('bss-alt', null), hist = store.get('bss-history', []), hpos = hist.length, last = [];
+const say = (t, cls) => { const s = document.createElement('div'); if (cls) s.className = cls; s.textContent = t; out.appendChild(s); out.scrollTop = out.scrollHeight; };
+const setAlt = n => { alt = n; store.set('bss-alt', n); document.getElementById('cmd-prompt').textContent = (n === null ? 'hub' : n === 'all' ? 'all' : `alt${n}`) + '>'; };
+const ask = (what, word) => prompt(`${what}\n\nType ${word} to confirm:`) === word;
+const call = async (url, body) => { const r = await post(url, body); return (await r.text()).trim() || (r.ok ? 'done' : `error ${r.status}`); };
+const ALT_CMDS = {  // name: [help, run(n, arg)]; all: true = also for /all
+  openroblox: ['open Roblox into its server (Rejoin)', n => call(`/api/instances/${n}/join`), true],
+  closeroblox: ['close Roblox', n => call(`/api/instances/${n}/stop`), true],
+  rejoin: ['restart Roblox into its server', n => call(`/api/instances/${n}/join`), true],
+  startmacro: ['start (or restart) its macro', n => call(`/api/instances/${n}/revo`), true],
+  stopmacro: ['close its macro; settings stay', n => call(`/api/instances/${n}/macro-stop`), true],
+  graphics: ['graphics N: 1 lowest to 10, 0 Automatic; kept on every start', (n, a) => call(`/api/instances/${n}/graphics`, {level: a || ''}), true],
+  restart: ['restart its whole screen session (game, macro, viewer)', n => call(`/api/instances/${n}/restart`)],
+  link: ['which server link it joins with (never the link)', n => fetch(`/api/instances/${n}/server-link`).then(r => r.text())],
+  setlink: ['set its private server link (asks; empty removes it)', async n => {
+    const link = prompt(`Alt ${n}: paste a private server link (empty removes it; never shown again):`);
+    return link === null ? 'cancelled' : call(`/api/instances/${n}/server-link`, {link}); }],
+  screenshot: ['a picture of its screen', async n => {
+    const img = new Image(); img.alt = `alt ${n}'s screen`; img.src = `/thumb/${n}?t=${Date.now()}`;
+    out.appendChild(img); out.scrollTop = out.scrollHeight; return ''; }],
+  log: ['recent lines of its game and macro (codes masked)', n => call(`/api/instances/${n}/log`)],
+  reinstallroblox: ['delete its Roblox download so Cordial downloads it again; sign-in stays', n =>
+    ask(`Delete alt ${n}'s Roblox download? Its game closes; then click Download Roblox in its Screen.`, `alt${n}`) ? call(`/api/instances/${n}/roblox-reinstall`) : 'cancelled'],
+  installmacro: ['put the picked macro on it', n => call(`/api/instances/${n}/macro-install`)],
+  removemacro: ['take its macro off (its settings are kept for /installmacro)', n =>
+    ask(`Remove the macro from alt ${n}?`, `alt${n}`) ? call(`/api/instances/${n}/macro-remove`) : 'cancelled'],
+  remove: ['DELETE this account: its Linux user, home, Roblox sign-in and macro settings', n =>
+    ask(`Delete alt ${n} for good? Its sign-in and macro settings go too. This cannot be undone.`, `alt${n}`) ? call(`/api/instances/${n}/account-remove`) : 'cancelled'],
+};
+const HUB_CMDS = {
+  help: ['this list', () => [
+    'Pick an alt with /alt1 (or /all), then run its commands: /closeroblox. One-off: /alt1 closeroblox or alt1/closeroblox.',
+    '', 'Hub:', ...Object.entries(HUB_CMDS).map(([k, v]) => `  /${k.padEnd(16)}${v[0]}`),
+    '', 'Alt (after /altN; * also after /all):', ...Object.entries(ALT_CMDS).map(([k, v]) => `  /${(k + (v[2] ? ' *' : '')).padEnd(16)}${v[0]}`),
+    '', 'Up/Down: earlier commands.'].join('\n')],
+  alt: ['/alt N picks alt N, /alt alone goes back to the hub', (a) => {
+    if (!a) { setAlt(null); return 'back to the hub'; }
+    if (a === 'all') { setAlt('all'); return `all alts: ${last.map(i => i.n).join(', ') || 'none'}`; }
+    const i = last.find(i => String(i.n) === a); if (!i) return `no alt ${a}; /list shows them`;
+    setAlt(i.n); return `alt ${i.n} (${i.label}): ${i.client_running ? 'game open' : 'game closed'}, ${i.revo ? i.macro + (i.revo_running ? ' running' : ' off') : 'no macro'}`; }],
+  all: ['pick every alt (for the * commands)', () => HUB_CMDS.alt[1]('all')],
+  exit: ['back to the hub', () => HUB_CMDS.alt[1]('')],
+  list: ['every alt and its state', () => last.map(i => `alt ${i.n}  ${i.label.padEnd(12)} ${!i.session_up ? 'session down' : i.client_running ? 'game open' : 'game closed'}  ${i.revo ? i.macro + (i.revo_running ? ' running' : ' off') : 'no macro'}`).join('\n') || 'no accounts yet'],
+  version: ['installed and latest version', () => `installed v${installed || '?'}, latest v${latest || '?'}`],
+  update: ['update the hub to the latest release', () => startUpdate().then(t => t || 'cancelled')],
+  updatelog: ['whether an update runs, and the end of the install log', () => call('/api/admin/status')],
+  addaccount: ['add an account with the picked macro', () => post('/api/accounts').then(async r => r.ok ? `added alt ${(await r.json()).n}: open its Screen and sign in` : r.text())],
+  macro: ['which macro new accounts get', () => macro.macro ? NAMES[macro.macro] || macro.macro : 'none picked'],
+  uninstall: ['REMOVE the whole hub, every account and Cordial (as uninstall.sh)', () =>
+    ask('Uninstall the hub? Every account, its sign-in and macro settings, Cordial and the hub are deleted. This cannot be undone.', 'REMOVE')
+      && ask('Really delete everything?', 'REMOVE') ? call('/api/admin/uninstall') : 'cancelled'],
+  clear: ['clear this console', () => { out.textContent = ''; return ''; }],
+};
+async function run(line) {
+  line = line.trim(); if (!line) return;
+  say(`${document.getElementById('cmd-prompt').textContent} ${line}`, 'muted');
+  hist = hist.filter(h => h !== line).concat(line).slice(-100); store.set('bss-history', hist); hpos = hist.length;
+  // alt3/closeroblox, /alt3 closeroblox, /alt 3 closeroblox, /alt3, /closeroblox
+  let m = line.replace(/^\//, '').match(/^alt\s*(\d+|all)(?:[\/\s]+(.*))?$/i), target = alt, rest = line.replace(/^\//, '');
+  if (m) { if (!m[2]) return say(await HUB_CMDS.alt[1](m[1].toLowerCase())); target = m[1].toLowerCase() === 'all' ? 'all' : Number(m[1]); rest = m[2].replace(/^\//, ''); }
+  else if (/^all[\/\s]+/i.test(rest)) { target = 'all'; rest = rest.replace(/^all[\/\s]+\/?/i, ''); }
+  const [name, ...args] = rest.split(/\s+/), key = name.toLowerCase(), arg = args.join(' ');
+  try {
+    if (ALT_CMDS[key]) {
+      if (target === null) return say(`/${key} needs an alt: /alt1 first, or /alt1 ${key}`, 'bad');
+      if (target === 'all') {
+        if (!ALT_CMDS[key][2]) return say(`/${key} works on one alt at a time`, 'bad');
+        for (const i of last) say(`alt ${i.n}: ${await ALT_CMDS[key][1](i.n, arg)}`);
+      } else {
+        const t = await ALT_CMDS[key][1](target, arg); if (t) say(t);
+      }
+      refresh();
+    } else if (HUB_CMDS[key]) {
+      const t = await HUB_CMDS[key][1](arg); if (t) say(t);
+    } else say(`unknown command /${name}: /help lists them`, 'bad');
+  } catch (e) { say(`the hub did not answer: ${e}`, 'bad'); }
+}
+let queue = Promise.resolve();  // one command at a time, so answers print in order
+document.getElementById('cmd-form').onsubmit = e => { e.preventDefault(); const v = cmdIn.value; cmdIn.value = ''; queue = queue.then(() => run(v)).catch(e => say(String(e), "bad")); };
+cmdIn.onkeydown = e => {
+  if (e.key === 'ArrowUp' && hpos > 0) { cmdIn.value = hist[--hpos]; e.preventDefault(); }
+  if (e.key === 'ArrowDown') { hpos = Math.min(hist.length, hpos + 1); cmdIn.value = hist[hpos] || ''; e.preventDefault(); }
+};
+const devBtn = document.getElementById('dev');
+const setDev = on => { store.set('bss-dev', on); devBtn.setAttribute('aria-pressed', String(on)); document.getElementById('console').hidden = !on;
+  if (on && !out.childElementCount) say('Type /help for the commands.'); };
+devBtn.onclick = () => { const on = devBtn.getAttribute('aria-pressed') !== 'true'; setDev(on); if (on) cmdIn.focus(); };
+setDev(store.get('bss-dev', false)); setAlt(alt);
 
 macroRefresh();
 refresh().then(thumbs);

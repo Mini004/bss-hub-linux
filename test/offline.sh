@@ -93,6 +93,16 @@ cmp "$tmp/fake.flatpak" /var/lib/bss/RevolutionMacro.flatpak
 [ "$(macro macro)" = revo ] && [ "$(macro revo_bundle)" = True ]
 api --fail -X POST http://127.0.0.1:8090/api/macro/aurex; echo
 [ "$(macro macro)" = aurex ] && [ "$(macro aurex_bundle)" = True ]
+# The update check and the console: the version field, and admin verbs behind X-BSS and a fixed list
+python3 -c 'import json,sys; assert "version" in json.load(open(sys.argv[1]))' "$tmp/instances.json"
+status=$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST http://127.0.0.1:8090/api/admin/update)
+[ "$status" = 403 ] || { echo "admin POST without X-BSS returned $status, expected 403" >&2; exit 1; }
+status=$(api --output /dev/null --write-out '%{http_code}' -X POST http://127.0.0.1:8090/api/admin/reboot)
+[ "$status" = 400 ] || { echo "unknown admin verb returned $status, expected 400" >&2; exit 1; }
+status=$(api --output /dev/null --write-out '%{http_code}' -X POST http://127.0.0.1:8090/api/instances/1/rm-rf)
+[ "$status" = 400 ] || { echo "unknown instance verb returned $status, expected 400" >&2; exit 1; }
+grep -q 'id="console"' "$tmp/page.html"
+echo 'Admin and console guards: PASS'
 echo 'Macro picker: PASS (none at first, X-BSS guard, non-Flatpak refused, 5 MB upload stored whole, Aurex downloaded and checksum-checked)'
 echo "PASSED on $distro: supported-system check, package resolution, bundle checks, build, unit tests, hub API, page, X-BSS guard and macro picker."
 echo 'SKIPPED: 5 screenshot replay tests (no captures shipped), systemd install/uninstall, Cordial build, Flatpak installs, sway/wayvnc/noVNC/GPU, Revo and Aurex running, Roblox sign-in.'
