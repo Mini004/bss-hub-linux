@@ -14,6 +14,7 @@
 #   thumb N        a small picture of the alt's screen on stdout (the hub's card)
 #   link-set N     save this alt's private server link from one line on stdin (empty: remove it)
 #   graphics N     Roblox graphics quality from one line on stdin (1-10, 0 = Automatic), kept across kills
+#   label N        the alt's name on the hub from one line on stdin (empty: back to "Alt N"; dev mode)
 #   The dev-mode console's: macro-stop N (close the macro), log N (recent lines, codes masked),
 #   roblox-reinstall N (Cordial downloads Roblox again; sign-in stays), macro-install N / macro-remove N
 #   (the picked macro on or off this alt), account-remove N (the account, its home and sign-in).
@@ -287,6 +288,16 @@ case "$verb" in
       "$STATE/accounts/$u" "$STATE/accounts/$u.ready" "/usr/local/sbin/aurex-alt$n"
     [ "$n" = 1 ] || rm -f "/usr/local/sbin/revo-alt$n"
     echo "alt $n removed" ;;
+  label)
+    # dev mode's Rename (the user's wish, 12-20): the card's name, kept in /etc/bss/label-N (the hub reads it)
+    line=""
+    IFS= read -r -n 64 line || true
+    line=$(printf '%s' "$line" | sed -E 's/^ +//; s/ +$//')
+    if [ -z "$line" ]; then rm -f "/etc/bss/label-$n"; echo "alt $n is called Alt $n again"; exit 0; fi
+    [[ "$line" =~ ^[[:alnum:]\ ._-]{1,24}$ ]] || { echo "a name: up to 24 letters, digits, spaces, dots, dashes or underscores" >&2; exit 2; }
+    printf '%s\n' "$line" > "/etc/bss/label-$n"
+    chmod 644 "/etc/bss/label-$n"
+    echo "alt $n is now called $line" ;;
   link-status)
     # which link this alt joins with, by kind only
     own=no
@@ -297,5 +308,5 @@ case "$verb" in
     elif [ "$own" = yes ]; then echo "Own link set ($k)"
     else echo "Shared link ($k), as every alt without its own"; fi ;;
   *)
-    echo "usage: bss-ctl join|join-public|stop|restart|revo|link-set|link-status|graphics|macro-stop|log|roblox-reinstall|macro-install|macro-remove|account-remove N [noarrive] | link-get N" >&2; exit 2 ;;
+    echo "usage: bss-ctl join|join-public|stop|restart|revo|link-set|link-status|graphics|label|macro-stop|log|roblox-reinstall|macro-install|macro-remove|account-remove N [noarrive] | link-get N" >&2; exit 2 ;;
 esac

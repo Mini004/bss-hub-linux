@@ -4,9 +4,10 @@
 //!   POST /api/instances/{n}/{v}  join | stop | restart | revo (restart its macro) and the dev-mode
 //!                                console's verbs (ACTIONS) via `bss-ctl`
 //!                                (needs header `X-BSS: 1`, so other websites can't trigger it)
-//!   POST /api/admin/{v}          update | uninstall | status via `hub-admin` (needs `X-BSS: 1`)
+//!   POST /api/admin/{v}          update | uninstall | status | stats | close via `hub-admin` (needs `X-BSS: 1`)
 //!   GET|POST /api/instances/{n}/server-link   the alt's private server link, write-only
 //!   POST /api/instances/{n}/graphics      Roblox graphics level {"level": "0".."10"}, kept across kills
+//!   POST /api/instances/{n}/label         the alt's name on the page {"label": "..."} (dev mode's Rename)
 //!   GET  /api/link/{n}           the alt's own link for the Copy link button
 //!                                (needs `X-BSS: 1`: another site's page cannot read it)
 //!   POST /api/accounts           add an account slot (`account-new`) with the picked macro
@@ -320,6 +321,18 @@ async fn graphics_set(Path(n): Path<u32>, headers: HeaderMap, Json(body): Json<H
     ctl_line(&["graphics", &n.to_string()], level).await.into_response()
 }
 
+/// Dev mode's Rename: the alt's name on the page (`bss-ctl label N`, /etc/bss/label-N; "" is "Alt N").
+async fn label_set(Path(n): Path<u32>, headers: HeaderMap, Json(body): Json<HashMap<String, Value>>) -> Response {
+    if !guarded(&headers) {
+        return (StatusCode::FORBIDDEN, "missing X-BSS header").into_response();
+    }
+    if !discover().iter().any(|i| i.n == n) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let label = body.get("label").and_then(Value::as_str).unwrap_or("").trim();
+    ctl_line(&["label", &n.to_string()], label).await.into_response()
+}
+
 /// The page's Copy link button (the user's wish, 12-05): an alt's own private server link
 /// (`bss-ctl link-get N`, never the shared one). Only with `X-BSS: 1`: a custom header
 /// makes another site's fetch need a CORS preflight this hub never grants, so only our page reads it.
@@ -334,10 +347,11 @@ async fn link_copy(Path(n): Path<u32>, headers: HeaderMap) -> Response {
     }
 }
 
-/// `sudo bss-ctl ARGS` with one line on stdin: a private server link, never in argv, never echoed.
+/// `sudo bss-ctl ARGS` with one line on stdin (a private server link, never in argv, never echoed; a
+/// graphics level; a name).
 async fn ctl_line(args: &[&str], line: &str) -> (StatusCode, String) {
     if line.len() > 300 || line.contains(['\n', '\r']) {
-        return (StatusCode::BAD_REQUEST, "not a private server link".into());
+        return (StatusCode::BAD_REQUEST, "one line, up to 300 characters".into());
     }
     let child = Command::new("sudo").arg("-n").arg(CTL).args(args)
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
@@ -372,13 +386,13 @@ async fn action(Path((n, verb)): Path<(u32, String)>, headers: HeaderMap) -> Res
     }
 }
 
-/// The Update now button and the console's /update, /uninstall, /updatelog: `hub-admin VERB`.
+/// The Update now and Close hub buttons and the console's /update, /uninstall, /updatelog, /closehub: `hub-admin VERB`.
 async fn admin(Path(verb): Path<String>, headers: HeaderMap) -> Response {
     if !guarded(&headers) {
         return (StatusCode::FORBIDDEN, "missing X-BSS header").into_response();
     }
-    if !["update", "uninstall", "status"].contains(&verb.as_str()) {
-        return (StatusCode::BAD_REQUEST, "verbs: update, uninstall, status").into_response();
+    if !["update", "uninstall", "status", "stats", "close"].contains(&verb.as_str()) {
+        return (StatusCode::BAD_REQUEST, "verbs: update, uninstall, status, stats, close").into_response();
     }
     match Command::new("sudo").args(["-n", ADMIN, &verb]).output().await {
         Ok(o) if o.status.success() => (StatusCode::OK, String::from_utf8_lossy(&o.stdout).to_string()).into_response(),
@@ -455,6 +469,7 @@ async fn main() -> Result<()> {
         .route("/api/instances/{n}/{verb}", post(action))
         .route("/api/instances/{n}/server-link", get(link_get).post(link_set))
         .route("/api/instances/{n}/graphics", post(graphics_set))
+        .route("/api/instances/{n}/label", post(label_set))
         .route("/api/admin/{verb}", post(admin))
         .route("/api/link/{n}", get(link_copy))
         .route("/thumb/{n}", get(thumb))

@@ -15,7 +15,7 @@ bundle. `server/NAME` installs as `/usr/local/lib/bss/NAME` unless noted.
 | aurex-altN | Aurex Flatpak, swaymsg, python3, aurex-close | Flatpak installed by aurex-setup; `/usr/local/sbin/aurex-altN` links made by aurex-setup to `server/aurex/aurex-alt` |
 | aurex-openuri | python3-gi (GLib D-Bus), Aurex's cordial-hop and cordial-join | python3-gi package; `server/aurex/` |
 | aurex-ctl, aurex-keep | Aurex's cordial-join, bss-ctl, aurex-altN | `server/aurex/`, `system/aurex-keep.service` |
-| instance-new.sh | sway, wayvnc, websockify, seat-hold | Debian packages; `server/seat-hold`; Debian 12 isolated library from build-wlroots.sh |
+| instance-new.sh | sway, wayvnc, websockify, seat-hold, mem-cap | Debian packages; `server/seat-hold`, `server/mem-cap`; Debian 12 isolated library from build-wlroots.sh |
 | sway config | seat-hold; revo-altN toggle; dbus-update-activation-environment | `server/seat-hold`; `server/revo-alt1` installed in `/usr/local/sbin`, aliases created by revo-setup; dbus-x11 package |
 | seat-hold | bssctl seat-hold | `crates/ctl`, built by install.sh |
 | bss-ctl | cordial-env, Cordial, sober-window, bssctl nav arrive, revo-altN, aurex-ctl | `server/cordial-env`, `server/sober-window`, `server/revo-alt1`, `server/aurex/aurex-ctl`; local builds |

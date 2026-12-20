@@ -5,7 +5,7 @@ set -euo pipefail
 [ "$EUID" = 0 ] || { echo 'Run: sudo bash install.sh' >&2; exit 1; }
 B=$(cd -- "$(dirname -- "$0")" && pwd)
 # Fail before installation if any shipped shell script is malformed.
-for script in "$B"/*.sh "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,revo-alt1,sober-window,cordial-env,cordial-join,cordial-hop,cordial-arrive,seat-hold} \
+for script in "$B"/*.sh "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,revo-alt1,sober-window,cordial-env,cordial-join,cordial-hop,cordial-arrive,seat-hold,mem-cap} \
     "$B"/server/aurex/{aurex-setup,aurex-alt,aurex-ctl,aurex-keep,cordial-hop,cordial-join}; do
   bash -n "$script"
 done
@@ -71,7 +71,7 @@ for u in bssbuild bsshub; do
 done
 # Root helpers are installed from the bundle; no source checkout on this PC is needed.
 install -d /usr/local/lib/bss /etc/bss /usr/local/share/bss /var/lib/bss
-install -m 755 "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,sober-window,cordial-join,cordial-hop,cordial-arrive,seat-hold} /usr/local/lib/bss/
+install -m 755 "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,sober-window,cordial-join,cordial-hop,cordial-arrive,seat-hold,mem-cap} /usr/local/lib/bss/
 # Aurex's scripts (the macro picked on the page decides which setup new accounts get)
 install -d /usr/local/lib/bss/aurex
 install -m 755 "$B"/server/aurex/{aurex-setup,aurex-alt,aurex-ctl,aurex-keep,aurex-openuri,aurex-close,cordial-hop,cordial-join} /usr/local/lib/bss/aurex/
@@ -156,13 +156,13 @@ record_added
 visudo -cf "$B/system/sudoers"
 install -m 440 "$B/system/sudoers" /etc/sudoers.d/bsshub
 install -m 644 "$B/system/bss-hub.service" "$B/system/aurex-keep.service" /etc/systemd/system/
-# Accounts made before v0.5.1 get the 1.5 GB limit that instance-new.sh gives new ones (needs 2 GB swap).
-if awk '/^SwapTotal:/ {exit !($2 >= 2000000)}' /proc/meminfo; then
-  for mark in "$STATE"/accounts/bss[1-6]; do
-    [ -e "$mark" ] || continue
-    systemctl --user -M "${mark##*/}@" set-property app.slice MemoryHigh=1500M || true
-  done
-fi
+# Every account gets the limit instance-new.sh gives new ones (mem-cap: 1.8 GB with swap and a graphics card
+# with its own memory, else none). This also lifts v0.5.1-0.5.4's 1.5 GB, which froze games on integrated graphics.
+cap=$(/usr/local/lib/bss/mem-cap)
+for mark in "$STATE"/accounts/bss[1-6]; do
+  [ -e "$mark" ] || continue
+  systemctl --user -M "${mark##*/}@" set-property app.slice MemoryHigh="$cap" || true
+done
 systemctl daemon-reload
 systemctl enable bss-hub.service aurex-keep.service
 systemctl restart bss-hub.service aurex-keep.service

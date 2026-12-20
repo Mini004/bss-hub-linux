@@ -60,9 +60,9 @@ The installer checks the OS version. See [VALIDATION.md](VALIDATION.md) for what
   systemd. AMD and Intel graphics need nothing extra.
 - Any NVIDIA card needs driver **555 or newer**, even with integrated graphics. If needed, run
   `sudo bash nvidia-driver.sh` and reboot first. For older cards, see the [NVIDIA setup](GUIDE.md#2-prepare-the-pc).
-- About **1.5 GB RAM per account**, macro included, plus the system. Each account is held to 1.5 GB and the
-  rest goes to swap, so this needs at least **2 GB of swap** (most installs have a swap file). Without swap,
-  allow about 2.5 GB per account.
+- About **1.8 GB RAM per account**, macro included, plus the system. With an NVIDIA or AMD card and at least **2 GB of swap**,
+  each account is held to 1.8 GB and the rest goes to swap. Without swap or on integrated graphics (no limit
+  there: the game keeps its textures in RAM), allow about 2.5 GB per account.
 - At least **25 GB free disk space** for sources, Flatpak SDKs and builds, and an internet connection.
 
 ## Download and install

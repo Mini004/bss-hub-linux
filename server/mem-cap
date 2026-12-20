@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# mem-cap (installed /usr/local/lib/bss/mem-cap): the MemoryHigh each account's app.slice gets (game, macro,
+# screen), printed for install.sh and instance-new.sh. 1800M only with 2 GB of swap or more AND a graphics
+# card with its own video memory (NVIDIA's driver, or an AMD card with 3 GB of VRAM or more). On integrated
+# graphics the game's textures sit in RAM and count against the account: a tester's Intel laptop froze with
+# all four accounts at the cap and swap full (2026-12-20). Otherwise: infinity (no cap).
+# shortcut: decided by the driver alone; an NVIDIA laptop whose games render on the Intel chip still gets the
+# cap, an Intel Arc card does not. Check which GPU the game uses if a tester has one of those.
+set -u
+swap=$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo)
+vram=no
+[ -e /proc/driver/nvidia/version ] && vram=yes
+for f in /sys/class/drm/card*/device/mem_info_vram_total; do
+  [ -r "$f" ] && [ "$(cat "$f")" -ge 3221225472 ] && vram=yes
+done
+if [ "${swap:-0}" -ge 2000000 ] && [ "$vram" = yes ]; then echo 1800M; else echo infinity; fi

@@ -28,7 +28,8 @@ def walk(c):
     # Cordial-hop: the game window while revo-shim hides it from Revo during an in-place hop
     if {"org.vinegarhq.Sober", "Cordial-hop"} & {c.get("app_id"), (c.get("window_properties") or {}).get("class")}:
         s, fs = c["id"], c.get("fullscreen_mode", 0)
-    if "Revolution Macro" in (c.get("app_id"), c.get("name") if c.get("pid") else None):
+    # startswith: Revo 0.9d titles itself "Revolution Macro (Pro)" (12-20)
+    if c.get("pid") and (c.get("app_id") == "Revolution Macro" or (c.get("name") or "").startswith("Revolution Macro")):
         r = c["id"]
     for k in c.get("nodes", []) + c.get("floating_nodes", []):
         walk(k)

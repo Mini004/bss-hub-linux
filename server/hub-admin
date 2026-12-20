@@ -5,11 +5,17 @@
 #   update      download the latest release from GitHub and run its install.sh (unit bss-update)
 #   uninstall   run uninstall.sh as if REMOVE was typed (unit bss-uninstall)
 #   status      whether an update runs, and the install log's last lines
+#   stats       the console's /stats: CPU, load, stalls, RAM, and each account's RAM, swap and CPU
+#   close       the page's Close hub button: stop the hub, aurex-keep and every account's session (game,
+#               macro, screen) in unit bss-close, and print the command that starts it again on this PC
+#   start       that command: the hub, aurex-keep, every account's screen, and the games open at close
 set -euo pipefail
 url=https://github.com/Mini004/bss-hub-linux/releases/latest/download/bss-hub-linux.tar.gz
 lib=/usr/local/lib/bss
 dir=/var/lib/bss/update
+reopen=/var/lib/bss/reopen  # the accounts whose game was open at close; start opens them again
 running() { systemctl -q is-active bss-update.service bss-uninstall.service 2>/dev/null; }
+accounts() { getent passwd | awk -F: '$1 ~ /^bss[0-9]+$/ {print substr($1, 4), $3}'; }
 case "${1:-}" in
   update)
     if running; then echo 'An update or uninstall is already running.'; exit 0; fi
@@ -27,8 +33,75 @@ case "${1:-}" in
     echo 'Uninstalling in the background. This page stops working once the hub is removed.' ;;
   run-uninstall)
     exec bash "$lib/uninstall.sh" <<< REMOVE ;;
+  close)
+    # The user's wish (12-20): close it all from the page, and say how to start it again on this PC.
+    # Stopping bss-hub ends the hub and this script with it, so the stop runs in its own unit, after
+    # the hub has answered.
+    if running; then echo 'An update or uninstall is running; close the hub after it.'; exit 0; fi
+    host=$(hostname)
+    who=$(getent group sudo | cut -d: -f4 | tr , '\n' | grep -v '^bss' | head -n 1 || true)
+    systemd-run --quiet --unit=bss-close --collect "$lib/hub-admin" run-close
+    echo "Closing the hub and every account (games, macros, screens) in a few seconds."
+    echo
+    echo "To start it again, open a terminal on $host (the PC the hub runs on) and run:"
+    echo "  sudo $lib/hub-admin start"
+    echo "From another computer:"
+    echo "  ssh -t ${who:-USER}@$host sudo $lib/hub-admin start"
+    echo "Restarting $host also starts the hub and the screens, but not the games." ;;
+  run-close)
+    sleep 3
+    : > "$reopen"
+    systemctl stop aurex-keep.service bss-hub.service 2>/dev/null || true
+    accounts | while read -r n uid; do
+      if systemctl --user -M "bss$n@" -q is-active game.service 2>/dev/null; then echo "$n" >> "$reopen"; fi
+      systemctl stop "user@$uid.service" 2>/dev/null || true
+    done ;;
+  start)
+    accounts | while read -r n uid; do systemctl start "user@$uid.service" || true; done
+    systemctl start bss-hub.service aurex-keep.service
+    echo "Hub started: http://localhost:8090"
+    if [ -s "$reopen" ]; then
+      sleep 5  # the screens (sway) first
+      while read -r n; do
+        # aurex-keep opens the Aurex accounts itself
+        [ -e "/etc/bss/aurex-$n" ] || echo "alt $n: $("$lib/bss-ctl" join "$n" 2>&1 | tail -n 1)"
+      done < "$reopen"
+    fi
+    rm -f "$reopen" ;;
+  stats)
+    # the console's /stats: the PC's CPU, load and stalls, then each account's RAM against its limit, swap
+    # and CPU over one second. Process names only (never command lines: a game's holds its server link).
+    cpu() { awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $5, $6}' /proc/stat; }  # busy, idle, waiting on disk
+    cg() { echo "/sys/fs/cgroup/user.slice/user-$1.slice/user@$1.service/app.slice"; }
+    use() { awk '/^usage_usec/{print $2}' "$(cg "$1")/cpu.stat" 2>/dev/null || echo 0; }
+    stall() { awk '/^some/{split($2, a, "="); print a[2] "%"}' "$1" 2>/dev/null || echo '?'; }
+    declare -A u0
+    while read -r n uid; do u0[$n]=$(use "$uid"); done < <(accounts)
+    read -r b0 i0 w0 < <(cpu); sleep 1; read -r b1 i1 w1 < <(cpu)
+    t=$(( b1 - b0 + i1 - i0 + w1 - w0 )); [ "$t" -gt 0 ] || t=1
+    read -r l1 l5 l15 _ < /proc/loadavg
+    echo "CPU: $(( 100 * (b1 - b0) / t ))% busy, $(( 100 * (w1 - w0) / t ))% waiting on disk ($(nproc) threads)"
+    echo "Load: $l1 $l5 $l15 (1, 5, 15 min; above $(nproc) means overloaded); $(ps -eo stat= | grep -c '^D') processes stuck on disk or memory"
+    echo "Stalled, last 10 s: CPU $(stall /proc/pressure/cpu), memory $(stall /proc/pressure/memory), disk $(stall /proc/pressure/io)"
+    free -m | awk '/^Mem:/ {printf "RAM: %.1f of %.1f GB used", $3/1024, $2/1024} /^Swap:/ {printf ", swap %.1f of %.1f GB\n", $3/1024, $2/1024}'
+    if command -v nvidia-smi >/dev/null; then
+      nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null \
+        | awk -F', ' '{printf "GPU: %s%% busy, %s of %s MB video memory\n", $1, $2, $3}' || true
+    fi
+    echo "Busiest: $(ps -eo pcpu=,comm= --sort=-pcpu | head -n 5 | awk '{printf "%s %s%%  ", $2, $1}')(average since each started)"
+    echo
+    printf '%-7s %-18s %-9s %-11s %s\n' account 'RAM / limit (MB)' 'swap MB' 'CPU (1 s)' 'memory stall'
+    while read -r n uid; do
+      d=$(cg "$uid")
+      if [ ! -d "$d" ]; then echo "alt $n   session down"; continue; fi
+      cur=$(( $(cat "$d/memory.current") / 1048576 )); high=$(cat "$d/memory.high")
+      [ "$high" = max ] && lim=none || lim=$(( high / 1048576 ))
+      sw=$(( $(cat "$d/memory.swap.current" 2>/dev/null || echo 0) / 1048576 ))
+      c=$(( ($(use "$uid") - ${u0[$n]:-0}) / 10000 ))  # microseconds over 1 s, as % of one thread
+      printf 'alt %-3s %-18s %-9s %-11s %s\n' "$n" "$cur / $lim" "$sw" "$c%" "$(stall "$d/memory.pressure")"
+    done < <(accounts | sort -n) ;;
   status)
     if systemctl -q is-active bss-update.service 2>/dev/null; then echo 'Update running.'; else echo 'No update running.'; fi
     tail -n 15 /var/log/bss-debian-revo-install.log 2>/dev/null || true ;;
-  *) echo 'usage: hub-admin update|uninstall|status' >&2; exit 2 ;;
+  *) echo 'usage: hub-admin update|uninstall|status|stats|close|start' >&2; exit 2 ;;
 esac

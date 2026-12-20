@@ -29,11 +29,13 @@ Use this reference for Debian, NVIDIA and troubleshooting.
 
 2. **Check the PC before installing.** Use 64-bit Debian 12 or 13, Ubuntu
    24.04 or 26.04, or Linux Mint 22, with a working desktop and
-   graphics driver. Allow about **1.5 GB RAM per account**, macro included,
-   plus system and build space. Each account is held to 1.5 GB and the rest
-   goes to swap, so keep at least **2 GB of swap** (most installs have a swap
-   file; `swapon --show` lists it). Without swap, allow about 2.5 GB per
-   account. Allow at least **25 GB of free disk space** for sources, Flatpak
+   graphics driver. Allow about **1.8 GB RAM per account**, macro included,
+   plus system and build space. With an NVIDIA or AMD graphics card and at
+   least **2 GB of swap** (most installs have a swap file; `swapon --show`
+   lists it), each account is held to 1.8 GB and the rest goes to swap.
+   On integrated graphics (Intel, AMD laptop chips) the game keeps its
+   textures in RAM, so accounts get no limit: allow about 2.5 GB per
+   account, the same as without swap. Allow at least **25 GB of free disk space** for sources, Flatpak
    SDKs and builds. Installation may take a while because it builds software
    on your PC.
 
@@ -381,8 +383,8 @@ Use this reference for Debian, NVIDIA and troubleshooting.
 
 1. **Add accounts one at a time.** Repeat section 5 for each Roblox account.
    The bundle has six slots, `bss1` through `bss6`. Each one has its own
-   Roblox sign-in and macro settings. Budget about **1.5 GB RAM per account**
-   (2.5 GB without swap) and allow for the system and builds. The add-account
+   Roblox sign-in and macro settings. Budget about **1.8 GB RAM per account**
+   (2.5 GB without swap or on integrated graphics) and allow for the system and builds. The add-account
    check requires at least **2.2 GB of available RAM** at the time you click.
 
    **How to check it worked**
@@ -610,6 +612,24 @@ Use this reference for Debian, NVIDIA and troubleshooting.
    550 on Debian 13 it was about 60 warnings a second, and the freeze came
    with or without Revo running. Driver 620.70.10 fixed both.
 
+10. **Every game freezes while joining and the hub shows a high load.**
+    A load far above the number of accounts (for example 100) with RAM
+    still free means the accounts sit at their memory limit and swap
+    constantly. Hubs v0.5.1 to v0.5.4 held each account to 1.5 GB, too
+    little, and on integrated graphics (an Intel laptop) even 1.8 GB is: the
+    game keeps its textures in RAM. `/stats` in the dev-mode console shows
+    each account against its limit. Update the hub, or remove the limit on
+    every account now:
+
+    ```bash
+    for u in $(getent passwd | awk -F: '$1~/^bss[0-9]+$/{print $1}'); do sudo systemctl --user -M $u@ set-property app.slice MemoryHigh=infinity; done
+    ```
+
+    **How to check it worked**
+
+    The load falls under about 10 within a minute. Press Rejoin on a game
+    that stays frozen.
+
 ## 9. Update or uninstall
 
 The top of the hub page shows the installed version. It says **Up to date!**,
@@ -627,6 +647,25 @@ alt for the commands marked with `*`. `/installmacro`, `/removemacro`,
 `/reinstallroblox`, `/remove` (delete one account) and `/uninstall` (delete
 everything) ask you to type a word first. The console keeps its history and
 the picked alt in this browser.
+
+`/stats` shows the PC's CPU, load, stalls and RAM, then each account's RAM
+against its limit, swap and CPU over one second. An account at its limit
+with a memory stall above a few percent is short of RAM.
+
+In dev mode each card also has a **Rename** button (or `/alt1` then
+`/rename Farm 1`). The name shows on the hub only. An empty name gives back
+"Alt 1".
+
+**Close hub** (top right) closes everything: the hub and every account's
+game, macro and screen. The page then shows the command that starts it
+again on that PC, and an `ssh` form for another computer:
+
+```bash
+sudo /usr/local/lib/bss/hub-admin start
+```
+
+It opens the hub, the screens, and the games that were open. Restarting the
+PC also starts the hub and the screens, but not the games.
 
 1. **Rerun the installer to apply a newer bundle or repair this one.**
    Open a terminal in the unpacked bundle you want to install. Use the

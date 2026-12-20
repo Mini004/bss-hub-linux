@@ -40,6 +40,7 @@
   #console pre img { display: block; max-width: 480px; width: 100%; margin: 4px 0; }
   #console form { display: flex; gap: 6px; align-items: center; }
   #console label { font: 13px ui-monospace, Menlo, Consolas, monospace; color: var(--accent); white-space: nowrap; }
+  body:not(.devmode) .dev { display: none; }
   #console input { flex: 1; font: 13px ui-monospace, Menlo, Consolas, monospace; padding: 5px 8px; border-radius: 6px;
     border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
 </style>
@@ -50,6 +51,7 @@
   <span><span class="chip" id="macro-now">…</span> <button id="macro-change" hidden>Change macro</button>
     <span class="chip" id="version">…</span> <button id="update" hidden>Update now</button>
     <button id="dev" aria-pressed="false">Dev mode</button>
+    <button id="close-hub">Close hub</button>
     <span class="chip" id="host">connecting…</span></span>
 </header>
 <section id="macro" aria-labelledby="macro-title" hidden>
@@ -90,15 +92,17 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;',
 const post = (url, body) => fetch(url, {method: 'POST', headers: {'X-BSS': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
 // Copy link (the user's wish, 12-05): alt n's own private server link to the clipboard,
 // never shown on the page. navigator.clipboard needs https; plain http falls back to execCommand.
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const t = document.createElement('textarea');
+    t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+  }
+}
 async function copyLink(n, btn) {
   const r = await fetch(`/api/link/${n}`, {headers: {'X-BSS': '1'}});
   if (!r.ok) return alert(await r.text());
-  const link = await r.text();
-  try { await navigator.clipboard.writeText(link); }
-  catch (e) {
-    const t = document.createElement('textarea');
-    t.value = link; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
-  }
+  await copyText(await r.text());
   btn.textContent = 'Copied';
   setTimeout(() => { btn.textContent = 'Copy link'; }, 1500);
 }
@@ -107,12 +111,12 @@ function card(i) {
   if (cards.has(i.n)) return cards.get(i.n);
   const el = document.createElement('article');
   el.className = 'card';
-  el.innerHTML = `<div class="top"><strong>${esc(i.label)}</strong><span class="chip" data-state>…</span></div>
+  el.innerHTML = `<div class="top"><strong data-label>${esc(i.label)}</strong><span class="chip" data-state>…</span></div>
     <a class="view" href="/novnc/vnc.html?path=/vnc/${i.n}&autoconnect=true&resize=scale&reconnect=true" target="_blank" rel="noopener"
        aria-label="Open the viewer of ${esc(i.label)}"><img alt="${esc(i.label)}'s screen"></a>
     <div class="bottom"><span class="muted" data-mem></span>
       <button data-verb="join">Rejoin</button><button data-close>Close</button><button data-link>Server link</button><button data-copy>Copy link</button><button data-gfx>Graphics</button>
-      <button data-revo hidden>Start ${esc(i.macro || 'Revo')}</button></div>`;
+      <button data-revo hidden>Start ${esc(i.macro || 'Revo')}</button><button data-rename class="dev">Rename</button></div>`;
   const copy = el.querySelector('[data-copy]');
   copy.onclick = () => copyLink(i.n, copy);
   const revo = el.querySelector('[data-revo]');
@@ -148,14 +152,19 @@ function card(i) {
     const r = await post(`/api/instances/${i.n}/graphics`, {level});
     alert(await r.text());
   };
+  el.querySelector('[data-rename]').onclick = async () => {
+    const r = await rename(i.n, prompt(`New name for ${i.label} (up to 24 letters, digits, spaces, . - _; empty: Alt ${i.n}):`, i.label));
+    if (r) alert(r);
+  };
   grid.appendChild(el);
-  const c = {el, img: el.querySelector('img'), state: el.querySelector('[data-state]'), mem: el.querySelector('[data-mem]'), revo, n: i.n, busy: false};
+  // i stays the card's own: refresh() keeps i.label current, so the buttons' questions use the new name
+  const c = {el, i, img: el.querySelector('img'), state: el.querySelector('[data-state]'), mem: el.querySelector('[data-mem]'), label: el.querySelector('[data-label]'), revo, n: i.n, busy: false};
   cards.set(i.n, c);
   return c;
 }
 
 async function refresh() {
-  if (document.hidden) return;
+  if (document.hidden || closed) return;
   try {
     const d = await fetch('/api/instances').then(r => r.json());
     const h = d.host;
@@ -164,6 +173,10 @@ async function refresh() {
     last = d.instances;
     for (const i of d.instances) {
       const c = card(i);
+      if (c.i.label !== i.label) {  // renamed (dev mode)
+        c.i.label = i.label; c.label.textContent = i.label;
+        c.el.querySelector('a.view').setAttribute('aria-label', `Open the viewer of ${i.label}`); c.img.alt = `${i.label}'s screen`;
+      }
       const inGame = i.screen && i.screen.in_bss;
       c.state.textContent = !i.session_up ? 'session down' : !i.client_running ? 'game closed' : inGame ? 'in game' : 'not in game';
       c.state.className = 'chip ' + (inGame ? 'ok' : i.client_running ? '' : 'bad');
@@ -181,7 +194,7 @@ async function refresh() {
 
 // one thumbnail at a time per alt, only while the page is visible
 function thumbs() {
-  if (document.hidden) return;
+  if (document.hidden || closed) return;
   for (const c of cards.values()) {
     if (c.busy) continue;
     c.busy = true;
@@ -270,6 +283,42 @@ async function startUpdate() {
 }
 document.getElementById('update').onclick = async () => { const t = await startUpdate(); if (t) alert(t); };
 
+// Rename (dev mode, the user's wish 12-20): the alt's name on this page. null (cancelled) does nothing,
+// "" gives back "Alt N".
+async function rename(n, name) {
+  if (name === null) return '';
+  const r = await post(`/api/instances/${n}/label`, {label: name});
+  const t = (await r.text()).trim();
+  refresh();
+  return t;
+}
+
+// Close hub (the user's wish, 12-20): the hub and every account stop (hub-admin close). The page then
+// shows the commands that start it again on that PC, which hub-admin prints with the PC's name.
+let closed = false;
+async function closeHub() {
+  if (!confirm("Close the hub? Every account's game, macro and screen closes too, and this page stops working. The next screen shows the command that starts it again.")) return 'cancelled';
+  const r = await post('/api/admin/close');
+  const t = await r.text();
+  if (!r.ok) return t;
+  closed = true;
+  timers.forEach(clearInterval);
+  document.body.innerHTML = `<section aria-labelledby="closed-title"><h2 id="closed-title">The hub is closing</h2>
+    <pre id="closed" style="white-space: pre-wrap; font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace"></pre>
+    <button id="copy-start" class="primary">Copy the start command</button> <span id="copied" role="status" class="muted"></span></section>`;
+  document.getElementById('closed').textContent = t.trim();
+  // the commands are the indented lines: on that PC first, then over ssh; this page opened from another
+  // device copies the ssh one
+  const cmds = t.split('\n').filter(l => l.startsWith('  ')).map(l => l.trim());
+  const here = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  document.getElementById('copy-start').onclick = async () => {
+    await copyText(cmds[here ? 0 : cmds.length - 1] || '');
+    document.getElementById('copied').textContent = 'Copied';
+  };
+  return '';
+}
+document.getElementById('close-hub').onclick = async () => { const t = await closeHub(); if (t && t !== 'cancelled') alert(t); };
+
 // Dev mode console (12-18): Natro's remote commands, for this hub. The page only calls the hub's own API;
 // nothing runs in the background.
 const out = document.getElementById('out'), cmdIn = document.getElementById('cmd');
@@ -298,6 +347,7 @@ const ALT_CMDS = {  // name: [help, run(n, arg)]; all: true = also for /all
   log: ['recent lines of its game and macro (codes masked)', n => call(`/api/instances/${n}/log`)],
   reinstallroblox: ['delete its Roblox download so Cordial downloads it again; sign-in stays', n =>
     ask(`Delete alt ${n}'s Roblox download? Its game closes; then click Download Roblox in its Screen.`, `alt${n}`) ? call(`/api/instances/${n}/roblox-reinstall`) : 'cancelled'],
+  rename: ['rename NAME: its name on this page (/rename alone: Alt N again)', (n, a) => rename(n, a)],
   installmacro: ['put the picked macro on it', n => call(`/api/instances/${n}/macro-install`)],
   removemacro: ['take its macro off (its settings are kept for /installmacro)', n =>
     ask(`Remove the macro from alt ${n}?`, `alt${n}`) ? call(`/api/instances/${n}/macro-remove`) : 'cancelled'],
@@ -321,11 +371,13 @@ const HUB_CMDS = {
   version: ['installed and latest version', () => `installed v${installed || '?'}, latest v${latest || '?'}`],
   update: ['update the hub to the latest release', () => startUpdate().then(t => t || 'cancelled')],
   updatelog: ['whether an update runs, and the end of the install log', () => call('/api/admin/status')],
+  stats: ['CPU, load, stalls and RAM of this PC, and each account\'s RAM against its limit, swap and CPU', () => call('/api/admin/stats')],
   addaccount: ['add an account with the picked macro', () => post('/api/accounts').then(async r => r.ok ? `added alt ${(await r.json()).n}: open its Screen and sign in` : r.text())],
   macro: ['which macro new accounts get', () => macro.macro ? NAMES[macro.macro] || macro.macro : 'none picked'],
   uninstall: ['REMOVE the whole hub, every account and Cordial (as uninstall.sh)', () =>
     ask('Uninstall the hub? Every account, its sign-in and macro settings, Cordial and the hub are deleted. This cannot be undone.', 'REMOVE')
       && ask('Really delete everything?', 'REMOVE') ? call('/api/admin/uninstall') : 'cancelled'],
+  closehub: ['CLOSE the hub and every account; shows the command that starts it again', () => closeHub()],
   clear: ['clear this console', () => { out.textContent = ''; return ''; }],
 };
 async function run(line) {
@@ -360,14 +412,14 @@ cmdIn.onkeydown = e => {
 };
 const devBtn = document.getElementById('dev');
 const setDev = on => { store.set('bss-dev', on); devBtn.setAttribute('aria-pressed', String(on)); document.getElementById('console').hidden = !on;
+  document.body.classList.toggle('devmode', on);  // the cards' dev buttons (Rename)
   if (on && !out.childElementCount) say('Type /help for the commands.'); };
 devBtn.onclick = () => { const on = devBtn.getAttribute('aria-pressed') !== 'true'; setDev(on); if (on) cmdIn.focus(); };
 setDev(store.get('bss-dev', false)); setAlt(alt);
 
 macroRefresh();
 refresh().then(thumbs);
-setInterval(refresh, 5000);
-setInterval(thumbs, 3000);
+const timers = [setInterval(refresh, 5000), setInterval(thumbs, 3000)];
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); thumbs(); } });
 </script>
 </body>

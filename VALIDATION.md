@@ -1,5 +1,19 @@
 # Validation
 
+## Memory limit, 2026-12-20: 1.8 GB, none on integrated graphics (v0.5.5)
+
+A tester (15 GB RAM, four accounts) had every game freeze while joining,
+with a load average of 104 and 6.7 GB of RAM free. All four accounts sat
+exactly at the 1.5 GB limit (`MemoryCurrent` 1.57 GB, `MemoryHigh` 1572864000):
+the kernel kept swapping their working memory, so the games stalled. The
+limit was raised to 1.8 GB; the next freeze showed all four at 1.8 GB, swap
+(2 GB) full, disk stalled 68 % of the time, load 44 on 8 threads. The laptop
+has Intel graphics, so the game keeps its textures in RAM, charged to the
+account. `server/mem-cap` now gives the 1.8 GB limit only with 2 GB+ swap and
+an NVIDIA driver or an AMD card with 3 GB+ VRAM; otherwise none (`install.sh`
+lifts the old one on existing accounts). Not yet measured on that PC after
+the change.
+
 ## Memory limit, 2026-12-12: 1.5 GB per account on Ubuntu 26.04
 
 The same server has a 16 GB swap file on an SSD. One signed-in Aurex account
