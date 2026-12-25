@@ -343,6 +343,13 @@ Use this reference for Debian, NVIDIA and troubleshooting.
    Type 1 (lowest) to 10, or 0 for Automatic. A running game restarts with
    the new level, and every later start keeps it.
 
+   To use less CPU, lower an account's frame limit with the card's **FPS
+   limit** button. 30 is normal. In a test, 20 took about a third less CPU
+   for the game than 30, and 15 about 40 % less. A running game follows
+   within about 2 minutes, without a restart. The macro's own CPU use stays
+   the same. Farming with a macro below 30 is not tested yet: try one
+   account first, and go back to 30 if it walks or collects worse.
+
 5. **Click Rejoin to enter Bee Swarm Simulator.** Confirm the prompt. The
    button opens Cordial's launcher if Roblox still needs downloading.
    Otherwise it starts or restarts Roblox into Bee Swarm with the applicable
@@ -641,7 +648,7 @@ no button: update them once with the command below.
 
 **Dev mode** (top right) opens a console. Type `/help` for its commands.
 `/alt1` picks alt 1; the commands after it act on that alt, for example
-`/closeroblox`, `/openroblox`, `/graphics 2`, `/log` or `/screenshot`. One
+`/closeroblox`, `/openroblox`, `/graphics 2`, `/fps 20`, `/log` or `/screenshot`. One
 command for one alt also works as `alt1/closeroblox`, and `/all` picks every
 alt for the commands marked with `*`. `/installmacro`, `/removemacro`,
 `/reinstallroblox`, `/remove` (delete one account) and `/uninstall` (delete

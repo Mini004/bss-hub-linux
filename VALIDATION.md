@@ -1,5 +1,15 @@
 # Validation
 
+## Frame limit, 2026-12-25: a third less CPU at 20 FPS (v0.5.6)
+
+One signed-in account without a macro, on a Ryzen 9 3900X and a GTX 960. The
+limit was changed on the running game, which stood in one place, in two rounds
+of 60 seconds per limit. CPU threads used by the whole account: 0.63 and 0.70
+at 30 FPS, 0.50 and 0.40 at 20 FPS, 0.41 and 0.38 at 15 FPS. Each new limit
+held after 54 to 72 seconds without a restart, and the game drew exactly that
+many frames. An account with Revolution Macro used 1.4 to 1.56 threads at 30
+FPS, of which the game is about 1.0. Not tested: a macro farming below 30 FPS.
+
 ## Memory limit, 2026-12-20: 1.8 GB, none on integrated graphics (v0.5.5)
 
 A tester (15 GB RAM, four accounts) had every game freeze while joining,

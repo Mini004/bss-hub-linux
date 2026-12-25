@@ -115,7 +115,7 @@ function card(i) {
     <a class="view" href="/novnc/vnc.html?path=/vnc/${i.n}&autoconnect=true&resize=scale&reconnect=true" target="_blank" rel="noopener"
        aria-label="Open the viewer of ${esc(i.label)}"><img alt="${esc(i.label)}'s screen"></a>
     <div class="bottom"><span class="muted" data-mem></span>
-      <button data-verb="join">Rejoin</button><button data-close>Close</button><button data-link>Server link</button><button data-copy>Copy link</button><button data-gfx>Graphics</button>
+      <button data-verb="join">Rejoin</button><button data-close>Close</button><button data-link>Server link</button><button data-copy>Copy link</button><button data-gfx>Graphics</button><button data-fps>FPS limit</button>
       <button data-revo hidden>Start ${esc(i.macro || 'Revo')}</button><button data-rename class="dev">Rename</button></div>`;
   const copy = el.querySelector('[data-copy]');
   copy.onclick = () => copyLink(i.n, copy);
@@ -150,6 +150,12 @@ function card(i) {
     const level = prompt(`${i.label}: Roblox graphics quality, 1 (lowest) to 10, or 0 for Automatic.\nKept on every start; a running game restarts with it.`);
     if (level === null) return;
     const r = await post(`/api/instances/${i.n}/graphics`, {level});
+    alert(await r.text());
+  };
+  el.querySelector('[data-fps]').onclick = async () => {
+    const fps = prompt(`${i.label}: the game's frame limit, 10 to 60. 30 is normal; 20 uses about a third less CPU for the game.\nWorks on a running game within about 2 minutes, without a restart. If the macro walks or collects worse, go back to 30.`);
+    if (fps === null) return;
+    const r = await post(`/api/instances/${i.n}/fps`, {fps});
     alert(await r.text());
   };
   el.querySelector('[data-rename]').onclick = async () => {
@@ -336,6 +342,7 @@ const ALT_CMDS = {  // name: [help, run(n, arg)]; all: true = also for /all
   startmacro: ['start (or restart) its macro', n => call(`/api/instances/${n}/revo`), true],
   stopmacro: ['close its macro; settings stay', n => call(`/api/instances/${n}/macro-stop`), true],
   graphics: ['graphics N: 1 lowest to 10, 0 Automatic; kept on every start', (n, a) => call(`/api/instances/${n}/graphics`, {level: a || ''}), true],
+  fps: ['fps N: frame limit 10 to 60, 30 is normal, lower uses less CPU; no restart', (n, a) => call(`/api/instances/${n}/fps`, {fps: a || ''}), true],
   restart: ['restart its whole screen session (game, macro, viewer)', n => call(`/api/instances/${n}/restart`)],
   link: ['which server link it joins with (never the link)', n => fetch(`/api/instances/${n}/server-link`).then(r => r.text())],
   setlink: ['set its private server link (asks; empty removes it)', async n => {

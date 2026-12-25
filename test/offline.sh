@@ -102,7 +102,32 @@ status=$(api --output /dev/null --write-out '%{http_code}' -X POST http://127.0.
 status=$(api --output /dev/null --write-out '%{http_code}' -X POST http://127.0.0.1:8090/api/instances/1/rm-rf)
 [ "$status" = 400 ] || { echo "unknown instance verb returned $status, expected 400" >&2; exit 1; }
 grep -q 'id="console"' "$tmp/page.html"
+status=$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"fps":"20"}' http://127.0.0.1:8090/api/instances/1/fps)
+[ "$status" = 403 ] || { echo "fps POST without X-BSS returned $status, expected 403" >&2; exit 1; }
 echo 'Admin and console guards: PASS'
+
+echo '== Frame limit: bss-ctl fps keeps the other flags and refuses anything but 10 to 60'
+. "$B/server/cordial-env"
+install -D -m 644 "$B/server/cordial-env" /usr/local/lib/bss/cordial-env
+useradd -m bss99; echo cordial > /etc/bss/runtime-99
+flags="/home/bss99/$CORDIAL_PROFILES/default/flags.json"
+runuser -u bss99 -- mkdir -p "${flags%/*}"
+fps() { printf '%s\n' "$1" | bash "$B/server/bss-ctl" fps 99; }
+limit() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["DFIntTaskSchedulerTargetFps"], d.get("FFlagKeep"))' "$flags"; }
+fps 20; [ "$(limit)" = '20 None' ]
+runuser -u bss99 -- sh -c 'echo "{\"FFlagKeep\":true,\"DFIntTaskSchedulerTargetFps\":30}" > "$1"' sh "$flags"
+fps 15; [ "$(limit)" = '15 True' ] && [ "$(stat -c %U "$flags")" = bss99 ]
+# and the same through the hub, as the card's button sends it
+install -D -m 755 "$B/server/bss-ctl" /usr/local/lib/bss/bss-ctl
+api --fail -X POST -H 'Content-Type: application/json' -d '{"fps":"25"}' http://127.0.0.1:8090/api/instances/99/fps; echo
+[ "$(limit)" = '25 True' ]
+for bad in '' 9 61 200 1.5 abc '20;id'; do
+  if fps "$bad" 2>/dev/null; then echo "fps took '$bad'" >&2; exit 1; fi
+done
+runuser -u bss99 -- sh -c 'echo "{broken" > "$1"' sh "$flags"
+if fps 20 2>/dev/null; then echo 'fps overwrote a broken flags.json' >&2; exit 1; fi
+[ "$(cat "$flags")" = '{broken' ]
+echo 'Frame limit: PASS'
 echo 'Macro picker: PASS (none at first, X-BSS guard, non-Flatpak refused, 5 MB upload stored whole, Aurex downloaded and checksum-checked)'
 echo "PASSED on $distro: supported-system check, package resolution, bundle checks, build, unit tests, hub API, page, X-BSS guard and macro picker."
 echo 'SKIPPED: 5 screenshot replay tests (no captures shipped), systemd install/uninstall, Cordial build, Flatpak installs, sway/wayvnc/noVNC/GPU, Revo and Aurex running, Roblox sign-in.'

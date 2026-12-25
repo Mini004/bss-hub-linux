@@ -14,6 +14,7 @@
 #   thumb N        a small picture of the alt's screen on stdout (the hub's card)
 #   link-set N     save this alt's private server link from one line on stdin (empty: remove it)
 #   graphics N     Roblox graphics quality from one line on stdin (1-10, 0 = Automatic), kept across kills
+#   fps N          the game's frame limit from one line on stdin (10-60; 30 is the start value), no restart
 #   label N        the alt's name on the hub from one line on stdin (empty: back to "Alt N"; dev mode)
 #   The dev-mode console's: macro-stop N (close the macro), log N (recent lines, codes masked),
 #   roblox-reinstall N (Cordial downloads Roblox again; sign-in stays), macro-install N / macro-remove N
@@ -219,6 +220,36 @@ case "$verb" in
     else
       echo "alt $n: graphics $line from its next start"
     fi ;;
+  fps)
+    # One line on stdin: the game's frame limit, 10 to 60 (account-new sets 30). It is the cheapest way to
+    # use less CPU: the game took a third less at 20 than at 30 (measured 2026-12-25). No restart: Cordial
+    # reads flags.json again after each settings refresh of the game, about every 2 minutes.
+    line=""
+    IFS= read -r -n 4 line || true
+    [[ "$line" =~ ^([1-5][0-9]|60)$ ]] || { echo "fps: a frame limit from 10 to 60 (30 is normal)" >&2; exit 2; }
+    . /usr/local/lib/bss/cordial-env
+    d="$(getent passwd "$u" | cut -d: -f6)/$CORDIAL_PROFILES/default"
+    [ "$runtime" = cordial ] && [ -d "$d" ] || { echo "start this account's game once first" >&2; exit 2; }
+    # as the alt; other flags in the file stay; a rename, so Cordial never reads half a file
+    runuser -u "$u" -- python3 -I - "$d/flags.json" "$line" <<'PY'
+import json, os, sys
+path, fps = sys.argv[1], int(sys.argv[2])
+try:
+    with open(path) as f:
+        flags = json.load(f)
+except FileNotFoundError:
+    flags = {}
+except ValueError:
+    sys.exit("flags.json is not valid JSON; nothing changed")
+if not isinstance(flags, dict):
+    sys.exit("flags.json is not a list of flags; nothing changed")
+flags["DFIntTaskSchedulerTargetFps"] = fps
+with open(path + ".new", "w") as f:
+    json.dump(flags, f)
+    f.write("\n")
+os.replace(path + ".new", path)
+PY
+    echo "alt $n: frame limit $line; a running game follows within about 2 minutes, without a restart" ;;
   macro-stop)
     # the console's /stopmacro: the alt's macro closes, its settings stay
     [ ! -e "/etc/bss/aurex-$n" ] || exec /usr/local/lib/bss/aurex/aurex-ctl close-macro "$n"
@@ -308,5 +339,5 @@ case "$verb" in
     elif [ "$own" = yes ]; then echo "Own link set ($k)"
     else echo "Shared link ($k), as every alt without its own"; fi ;;
   *)
-    echo "usage: bss-ctl join|join-public|stop|restart|revo|link-set|link-status|graphics|label|macro-stop|log|roblox-reinstall|macro-install|macro-remove|account-remove N [noarrive] | link-get N" >&2; exit 2 ;;
+    echo "usage: bss-ctl join|join-public|stop|restart|revo|link-set|link-status|graphics|fps|label|macro-stop|log|roblox-reinstall|macro-install|macro-remove|account-remove N [noarrive] | link-get N" >&2; exit 2 ;;
 esac

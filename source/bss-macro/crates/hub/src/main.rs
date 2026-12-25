@@ -7,6 +7,7 @@
 //!   POST /api/admin/{v}          update | uninstall | status | stats | close via `hub-admin` (needs `X-BSS: 1`)
 //!   GET|POST /api/instances/{n}/server-link   the alt's private server link, write-only
 //!   POST /api/instances/{n}/graphics      Roblox graphics level {"level": "0".."10"}, kept across kills
+//!   POST /api/instances/{n}/fps           the game's frame limit {"fps": "10".."60"}, no restart
 //!   POST /api/instances/{n}/label         the alt's name on the page {"label": "..."} (dev mode's Rename)
 //!   GET  /api/link/{n}           the alt's own link for the Copy link button
 //!                                (needs `X-BSS: 1`: another site's page cannot read it)
@@ -321,6 +322,18 @@ async fn graphics_set(Path(n): Path<u32>, headers: HeaderMap, Json(body): Json<H
     ctl_line(&["graphics", &n.to_string()], level).await.into_response()
 }
 
+/// The card's FPS limit button: the game's frame limit, without a restart (`bss-ctl fps N`).
+async fn fps_set(Path(n): Path<u32>, headers: HeaderMap, Json(body): Json<HashMap<String, Value>>) -> Response {
+    if !guarded(&headers) {
+        return (StatusCode::FORBIDDEN, "missing X-BSS header").into_response();
+    }
+    if !discover().iter().any(|i| i.n == n) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let fps = body.get("fps").and_then(Value::as_str).unwrap_or("").trim();
+    ctl_line(&["fps", &n.to_string()], fps).await.into_response()
+}
+
 /// Dev mode's Rename: the alt's name on the page (`bss-ctl label N`, /etc/bss/label-N; "" is "Alt N").
 async fn label_set(Path(n): Path<u32>, headers: HeaderMap, Json(body): Json<HashMap<String, Value>>) -> Response {
     if !guarded(&headers) {
@@ -348,7 +361,7 @@ async fn link_copy(Path(n): Path<u32>, headers: HeaderMap) -> Response {
 }
 
 /// `sudo bss-ctl ARGS` with one line on stdin (a private server link, never in argv, never echoed; a
-/// graphics level; a name).
+/// graphics level; a frame limit; a name).
 async fn ctl_line(args: &[&str], line: &str) -> (StatusCode, String) {
     if line.len() > 300 || line.contains(['\n', '\r']) {
         return (StatusCode::BAD_REQUEST, "one line, up to 300 characters".into());
@@ -469,6 +482,7 @@ async fn main() -> Result<()> {
         .route("/api/instances/{n}/{verb}", post(action))
         .route("/api/instances/{n}/server-link", get(link_get).post(link_set))
         .route("/api/instances/{n}/graphics", post(graphics_set))
+        .route("/api/instances/{n}/fps", post(fps_set))
         .route("/api/instances/{n}/label", post(label_set))
         .route("/api/admin/{verb}", post(admin))
         .route("/api/link/{n}", get(link_copy))
