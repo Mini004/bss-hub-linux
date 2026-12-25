@@ -273,6 +273,13 @@ Use this reference for Debian, NVIDIA and troubleshooting.
    hub, select the download under **Revo's .flatpak file**, then click
    **Use Revolution Macro**.
 
+   After that the hub keeps Revo current: once a day it checks Revo's
+   GitHub releases and installs a new Linux release on every account that
+   has Revo (the file must match GitHub's checksum). A running Revo switches
+   to it at its next **Restart Revo**. Uploading a file updates the accounts
+   the same way. To turn the daily check off until the next hub update, run
+   `sudo systemctl disable --now bss-revo-update.timer`.
+
    **How to check it worked**
 
    The header reads **Macro: Revolution Macro** and the picker closes.
@@ -680,7 +687,8 @@ PC also starts the hub and the screens, but not the games.
    components as needed and restarts the hub. It keeps existing account homes
    and reuses the saved Rust dependency lock. Cordial comes from the source
    version specified by the installer. Existing per-account macro installations
-   are separate. Uploading another Revo Flatpak does not replace them.
+   are separate. Revo is updated by its daily check or by uploading a new
+   file, not by the installer.
 
    ```bash
    sudo bash install.sh

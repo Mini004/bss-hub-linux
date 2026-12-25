@@ -1,0 +1,11 @@
+# Checks GitHub for a new Revolution Macro once a day (bss-revo-update.service).
+[Unit]
+Description=Revo alts: daily check for a new Revolution Macro
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1d
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

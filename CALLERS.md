@@ -20,6 +20,7 @@ bundle. `server/NAME` installs as `/usr/local/lib/bss/NAME` unless noted.
 | seat-hold | bssctl seat-hold | `crates/ctl`, built by install.sh |
 | bss-ctl | cordial-env, Cordial, sober-window, bssctl nav arrive, revo-altN, aurex-ctl | `server/cordial-env`, `server/sober-window`, `server/revo-alt1`, `server/aurex/aurex-ctl`; local builds |
 | revo-setup | Revo bundle, revo-altN, revo-bin aliases | Owner uploads it on the hub page (macro-pick stores `/var/lib/bss/RevolutionMacro.flatpak`); install.sh installs `server/revo-alt1` and aliases flatpak/xdg-open/pgrep/pkill to `server/revo-shim` |
+| revo-update | GitHub API (nosyliam/revolution-macro latest release), curl, python3, flatpak | Daily by `system/bss-revo-update.timer`; macro-pick runs `revo-update apply` after an upload; stores `/var/lib/bss/RevolutionMacro.flatpak` only when it matches GitHub's sha256 |
 | revo-altN | RevolutionMacro Flatpak, swaymsg, python3, systemd-run | Owner-supplied Flatpak installed by revo-setup; Debian packages |
 | revo-shim | cordial-join, cordial-hop, xdotool, real flatpak/xdg-open/pgrep/pkill | `server/cordial-join`, `server/cordial-hop`; packages |
 | cordial-join | cordial-env, Cordial, sober-window, cordial-arrive | all supplied in `server/`, plus local Cordial build |

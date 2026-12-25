@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# revo-update [check|apply] (installed /usr/local/lib/bss/revo-update, run as root; daily by
+# bss-revo-update.timer): keeps Revolution Macro current on every alt that has it.
+#   check (default), only once Revo was uploaded on the page: ask GitHub for Revo's newest release.
+#     When its RevolutionMacro.flatpak is one this PC has not seen before, download it, check it against GitHub's sha256 and the Flatpak header, store
+#     it at /var/lib/bss/RevolutionMacro.flatpak, then apply. A file the owner uploaded on the page stays
+#     until GitHub publishes a newer one.
+#   apply: install the stored file for every alt that has Revo (macro-pick starts this after an upload).
+#     `flatpak install` of a newer bundle updates in place; a running Revo keeps its old version until
+#     it is restarted (Restart Revo on the page).
+set -euo pipefail
+api=https://api.github.com/repos/nosyliam/revolution-macro/releases/latest
+dl=https://github.com/nosyliam/revolution-macro/releases/download/
+revo=/var/lib/bss/RevolutionMacro.flatpak
+seen=/var/lib/bss/revo-github.sha256 applied=/var/lib/bss/revo-applied.sha256
+app=com.revolutionmacro.RevolutionMacro
+exec 9>/run/bss-revo-update.lock
+flock 9
+
+as_user() {
+  local uid; uid=$(id -u "$1"); shift
+  sudo -u "#$uid" env XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"
+}
+
+apply() {
+  [ -s "$revo" ] || { echo "no Revo file at $revo: nothing to install"; return 0; }
+  local sum u out fail=0
+  sum=$(sha256sum "$revo" | cut -d' ' -f1)
+  [ "$sum" = "$(cat "$applied" 2>/dev/null)" ] && { echo "every alt already has this Revo"; return 0; }
+  for u in $(getent passwd | awk -F: '$1 ~ /^bss[0-9]+$/ {print $1}'); do
+    as_user "$u" flatpak info --user "$app" >/dev/null 2>&1 || continue
+    if out=$(as_user "$u" flatpak install --user --noninteractive -y "$revo" 2>&1); then
+      echo "$u: Revo updated"
+    elif grep -q 'already installed' <<<"$out"; then
+      echo "$u: Revo already current"
+    else
+      echo "$u: Revo update failed: $(tail -n 1 <<<"$out")" >&2; fail=1
+    fi
+  done
+  # a failed alt is tried again at the next run
+  [ "$fail" = 0 ] && echo "$sum" > "$applied"
+  return "$fail"
+}
+
+check() {
+  local json url want
+  tmp=  # global: the EXIT trap reads it after check returns
+  # only on a PC that uses Revo: the first file comes from the owner's upload on the page
+  [ -s "$revo" ] || { echo "Revo is not set up on this PC: nothing to check"; return 0; }
+  json=$(curl -fsSL --max-time 30 -H 'Accept: application/vnd.github+json' "$api")
+  read -r url want < <(python3 -I -c '
+import json, sys
+for a in json.load(sys.stdin).get("assets", []):
+    if a.get("name") == "RevolutionMacro.flatpak":
+        print(a.get("browser_download_url", "-"), (a.get("digest") or "-").removeprefix("sha256:"))
+        break
+else:
+    print("- -")' <<<"$json")
+  [[ "$url" == "$dl"*/RevolutionMacro.flatpak ]] || { echo "GitHub's newest Revo release has no Linux Flatpak"; apply; return; }
+  [[ "$want" =~ ^[0-9a-f]{64}$ ]] || { echo "GitHub gave no sha256 for Revo's Flatpak: not downloading" >&2; return 1; }
+  if [ "$want" = "$(cat "$seen" 2>/dev/null)" ] || { [ -s "$revo" ] && [ "$want" = "$(sha256sum "$revo" | cut -d' ' -f1)" ]; }; then
+    echo "$want" > "$seen"; apply; return
+  fi
+  install -d -m 755 /var/lib/bss
+  tmp=$(mktemp /var/lib/bss/.revo-download.XXXXXX)
+  trap '[ -z "$tmp" ] || rm -f "$tmp"' EXIT
+  curl -fsSL --max-time 900 --max-filesize $((300 * 1024 * 1024)) -o "$tmp" "$url"
+  [ "$(sha256sum "$tmp" | cut -d' ' -f1)" = "$want" ] || { echo "the download does not match GitHub's sha256: nothing changed" >&2; return 1; }
+  cmp -s -n 8 "$tmp" <(printf 'flatpak\0') || { echo "the download is not a Flatpak bundle: nothing changed" >&2; return 1; }
+  chmod 644 "$tmp"
+  mv -f "$tmp" "$revo"
+  echo "$want" > "$seen"
+  echo "new Revo stored (${url#"$dl"})"
+  apply
+}
+
+case "${1:-check}" in
+  check) check ;;
+  apply) apply ;;
+  *) echo 'usage: revo-update [check|apply]' >&2; exit 2 ;;
+esac

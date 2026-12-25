@@ -10,7 +10,7 @@ flock -n 9 || { echo 'Install or uninstall is running.' >&2; exit 1; }
 read -r -p 'Remove this BSS install, its created accounts/homes, Revo and Aurex data, Cordial, builds and added packages? Type REMOVE: ' answer
 [ "$answer" = REMOVE ] || { echo 'Cancelled.'; exit 0; }
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
-systemctl disable --now bss-hub.service aurex-keep.service 2>/dev/null || true
+systemctl disable --now bss-hub.service aurex-keep.service bss-revo-update.timer 2>/dev/null || true
 for unit in bss-revo-rust-build bss-revo-cordial-build bss-revo-wlroots-build; do systemctl stop "$unit.service" 2>/dev/null || true; done
 # Only accounts with our recorded UID and expected home may be deleted.
 for mark in "$STATE"/accounts/bss[1-6]; do
@@ -24,7 +24,7 @@ for mark in "$STATE"/accounts/bss[1-6]; do
     userdel --remove "$u"
   fi
 done
-rm -f /etc/systemd/system/bss-hub.service /etc/systemd/system/aurex-keep.service /etc/sudoers.d/bsshub
+rm -f /etc/systemd/system/bss-hub.service /etc/systemd/system/aurex-keep.service /etc/systemd/system/bss-revo-update.{service,timer} /etc/sudoers.d/bsshub
 systemctl daemon-reload
 # Only recorded additions, never apps the owner installed later.
 if command -v flatpak >/dev/null && [ -f "$STATE/flatpak-added" ]; then
@@ -51,7 +51,7 @@ for group in render video; do
 done
 rm -f /usr/local/bin/bss-hub /usr/local/bin/bssctl /usr/local/sbin/revo-alt[1-6] /usr/local/sbin/aurex-alt[1-6] /run/aurex-stopped-[1-6]
 rm -rf /usr/local/lib/bss /usr/local/share/bss /etc/bss
-rm -f /var/lib/bss/RevolutionMacro.flatpak /var/log/bss-debian-revo-install.log
+rm -f /var/lib/bss/RevolutionMacro.flatpak /var/lib/bss/revo-github.sha256 /var/lib/bss/revo-applied.sha256 /var/log/bss-debian-revo-install.log
 rm -rf /var/lib/bss/aurex /var/lib/bss/update
 # NVIDIA modesetting, only if gpu-setup.sh turned it on (takes effect after the next reboot).
 if [ -e "$STATE/modeset-created" ]; then

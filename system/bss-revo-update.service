@@ -1,0 +1,10 @@
+# Keeps Revolution Macro current on every alt that has it (server/revo-update), started by its timer.
+[Unit]
+Description=Revo alts: install Revolution Macro's newest Linux release (revo-update)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/bss/revo-update
+Nice=10

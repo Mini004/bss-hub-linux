@@ -56,6 +56,8 @@ case "${1:-}" in
     chmod 644 "$tmp"
     mv -f "$tmp" "$revo"
     pick revo
-    echo "Revolution Macro stored ($((size / 1024 / 1024)) MB) and picked: new accounts get Revo." ;;
+    # the alts that already have Revo get this file too, in the background (revo-update apply)
+    systemd-run --no-block --collect --quiet --unit="bss-revo-apply-$$" /usr/local/lib/bss/revo-update apply || true
+    echo "Revolution Macro stored ($((size / 1024 / 1024)) MB) and picked: new accounts get Revo, alts that have it are updated (restart Revo to use it)." ;;
   *) echo 'usage: macro-pick get|status|aurex|revo|revo-bundle SIZE' >&2; exit 2 ;;
 esac

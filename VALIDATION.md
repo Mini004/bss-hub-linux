@@ -1,5 +1,17 @@
 # Validation
 
+## Revolution Macro updates itself, 2026-12-25 (v0.5.7)
+
+In a fresh Debian 13 container with systemd: v0.5.6 installed, a Revo file from
+the day before (hotfix4) uploaded on it, then this version installed on top.
+The hub kept saying v0.5.6 until the new hub ran. The daily check then stored
+hotfix5 from GitHub, with GitHub's checksum, and a second check changed
+nothing. A new upload started the update of the accounts. Uninstall removed the
+timer and Revo's files. Cordial's build and the graphics setup, unchanged since
+v0.5.6, were skipped there. Accounts with Revo were updated by the same script
+on a Debian server with eight accounts, whose daily check installed hotfix4 on
+2026-12-25. Not tested: a real PC updating from v0.5.6 with **Update now**.
+
 ## Frame limit, 2026-12-25: a third less CPU at 20 FPS (v0.5.6)
 
 One signed-in account without a macro, on a Ryzen 9 3900X and a GTX 960. The

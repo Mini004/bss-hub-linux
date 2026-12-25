@@ -5,7 +5,7 @@ set -euo pipefail
 [ "$EUID" = 0 ] || { echo 'Run: sudo bash install.sh' >&2; exit 1; }
 B=$(cd -- "$(dirname -- "$0")" && pwd)
 # Fail before installation if any shipped shell script is malformed.
-for script in "$B"/*.sh "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,revo-alt1,sober-window,cordial-env,cordial-join,cordial-hop,cordial-arrive,seat-hold,mem-cap} \
+for script in "$B"/*.sh "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,revo-alt1,sober-window,cordial-env,cordial-join,cordial-hop,cordial-arrive,seat-hold,mem-cap,revo-update} \
     "$B"/server/aurex/{aurex-setup,aurex-alt,aurex-ctl,aurex-keep,cordial-hop,cordial-join}; do
   bash -n "$script"
 done
@@ -71,15 +71,14 @@ for u in bssbuild bsshub; do
 done
 # Root helpers are installed from the bundle; no source checkout on this PC is needed.
 install -d /usr/local/lib/bss /etc/bss /usr/local/share/bss /var/lib/bss
-install -m 755 "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,sober-window,cordial-join,cordial-hop,cordial-arrive,seat-hold,mem-cap} /usr/local/lib/bss/
+install -m 755 "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,sober-window,cordial-join,cordial-hop,cordial-arrive,seat-hold,mem-cap,revo-update} /usr/local/lib/bss/
 # Aurex's scripts (the macro picked on the page decides which setup new accounts get)
 install -d /usr/local/lib/bss/aurex
 install -m 755 "$B"/server/aurex/{aurex-setup,aurex-alt,aurex-ctl,aurex-keep,aurex-openuri,aurex-close,cordial-hop,cordial-join} /usr/local/lib/bss/aurex/
 install -m 644 "$B/server/aurex/aurex-qurl.c" /usr/local/lib/bss/aurex/
 install -m 644 "$B/server/cordial-env" /usr/local/lib/bss/
-# The dev-mode console's /uninstall runs this copy (hub-admin); the hub shows VERSION for its update check.
+# The dev-mode console's /uninstall runs this copy (hub-admin).
 install -m 755 "$B/uninstall.sh" /usr/local/lib/bss/uninstall.sh
-install -m 644 "$B/VERSION" /usr/local/share/bss/version
 install -m 755 "$B/server/revo-alt1" /usr/local/sbin/revo-alt1
 install -d /usr/local/lib/bss/revo-bin
 for cmd in flatpak xdg-open pgrep pkill; do ln -sfn ../revo-shim "/usr/local/lib/bss/revo-bin/$cmd"; done
@@ -155,7 +154,7 @@ bash "$B/gpu-setup.sh"
 record_added
 visudo -cf "$B/system/sudoers"
 install -m 440 "$B/system/sudoers" /etc/sudoers.d/bsshub
-install -m 644 "$B/system/bss-hub.service" "$B/system/aurex-keep.service" /etc/systemd/system/
+install -m 644 "$B/system/bss-hub.service" "$B/system/aurex-keep.service" "$B/system/bss-revo-update.service" "$B/system/bss-revo-update.timer" /etc/systemd/system/
 # Every account gets the limit instance-new.sh gives new ones (mem-cap: 1.8 GB with swap and a graphics card
 # with its own memory, else none). This also lifts v0.5.1-0.5.4's 1.5 GB, which froze games on integrated graphics.
 cap=$(/usr/local/lib/bss/mem-cap)
@@ -166,11 +165,16 @@ done
 systemctl daemon-reload
 systemctl enable bss-hub.service aurex-keep.service
 systemctl restart bss-hub.service aurex-keep.service
+# daily: Revolution Macro's newest Linux release for the alts that have Revo (server/revo-update)
+systemctl enable --now bss-revo-update.timer
 for _ in $(seq 30); do
   if curl --fail --silent http://127.0.0.1:8090/api/instances >/dev/null; then break; fi
   sleep 0.5
 done
 curl --fail --silent http://127.0.0.1:8090/api/instances >/dev/null
+# Last, once the new hub answers: the page's "Up to date!" reads it. Written before the build, it said so
+# while the old hub still ran for 5 to 15 minutes, or for good when the build failed (a tester, 2026-12-25).
+install -m 644 "$B/VERSION" /usr/local/share/bss/version
 echo 'Ready: open http://localhost:8090 on this PC, pick Aurex or Revolution Macro, then add accounts.'
 if [ -e /run/bss-reboot-needed ]; then
   echo 'REBOOT FIRST: NVIDIA modesetting was just turned on. Until you reboot, account screens stay black.'

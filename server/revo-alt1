@@ -58,7 +58,8 @@ toggle)
 stop)
   as_alt flatpak kill $app 2>/dev/null || true
   set -- $(ids)
-  sway "workspace 1; [con_id=$1] move container to workspace 1, fullscreen enable, focus"
+  # the game back to fullscreen, if there is one (12-20: with none, the error ended stop with status 1)
+  if [ "$1" != 0 ]; then sway "workspace 1; [con_id=$1] move container to workspace 1, fullscreen enable, focus"; fi
   ;;
 restart)
   # the hub's "Restart Revo" (bss-ctl revo N): Revo's UI can hang (EXPERIMENTS 12-05). Its macro

@@ -80,6 +80,7 @@ The installer checks the OS version. See [VALIDATION.md](VALIDATION.md) for what
 3. Open **http://localhost:8090** and pick your macro:
    - **Use Aurex**: the hub downloads it from [Aurex's release](https://github.com/fenixJK/Aurex/releases).
    - **Use Revolution Macro**: download Revo's Linux Flatpak yourself, choose the file, click the button.
+     After that the hub installs new Revo releases by itself, once a day.
 
 Follow the [beginner guide](https://mini004.github.io/bss-hub-linux/guide.html) or use the
 [full reference](GUIDE.md) for Debian and troubleshooting.
