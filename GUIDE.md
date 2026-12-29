@@ -742,68 +742,115 @@ Each Linux user keeps one game instance.
 
 ## 11. Use the hub away from home (Tailscale)
 
-Want to check your accounts at work, at school or on your phone? Tailscale
-links your own devices in a private network. Only devices signed in to your
-Tailscale account can open the hub. Nothing is opened to the internet and your
-router stays as it is.
+Open the hub on your phone, or on a computer at work or school. You get the
+same page as at home, with every card, button and **Screen**.
 
-Follow your school's or work's rules first. Some networks and school computers
-block VPN apps. A phone on mobile data works too.
+This uses Tailscale, a free app that links your own devices in a private
+network. Only devices signed in to your Tailscale account can open the hub.
+Nothing is opened to the internet and your router stays as it is.
 
-1. **Make a Tailscale account.** Sign up at <https://tailscale.com> (the free
-   Personal plan is enough) with Google, Microsoft, GitHub or Apple. Use this
-   one account on every device.
+Before you start:
 
-   **How to check it worked**
+- Do steps 1 to 4 at home, on the Linux PC that runs the hub.
+- Check that the hub opens there at <http://localhost:8090>.
+- Leave the PC on, awake and online when you go out.
+- Follow your work's or school's rules. If you can't install apps on their
+  computer, use your phone.
 
-   You see the Tailscale admin console in your browser.
-
-2. **Install Tailscale on the Linux PC.** In a terminal on the hub's PC:
+1. **Install Tailscale on the Linux PC.** In a terminal:
 
    ```bash
    curl -fsSL https://tailscale.com/install.sh | sh
-   sudo tailscale up
    ```
-
-   Open the link that `tailscale up` prints and sign in with your account.
 
    **How to check it worked**
 
-   `tailscale status` lists this PC.
+   It ends with `Installation complete!`.
 
-3. **Share the hub on your Tailscale network.**
+2. **Sign in on the Linux PC.**
+
+   ```bash
+   sudo tailscale up
+   ```
+
+   Open the link it prints under `To authenticate, visit:`. Sign in with
+   Google, Microsoft, GitHub or Apple. The first sign-in makes your account
+   (the free Personal plan is enough). Every device must use this same account.
+
+   **How to check it worked**
+
+   The terminal says `Success.` and `tailscale status` lists this PC.
+
+3. **Get the hub's private address.** This step puts the PC's name in a public
+   list of certificates. Nobody can get in with it. If the name includes your
+   real name, change it first: on the
+   [Machines page](https://login.tailscale.com/admin/machines), click the menu
+   at the end of the PC's row, then **Edit machine name**.
 
    ```bash
    sudo tailscale serve --bg 8090
    ```
 
-   If it asks you to turn on HTTPS for your network, open the link it prints,
-   allow it, then run the command again. It prints the hub's new address (it
-   starts with `https://` and ends with your Tailscale network name). Copy it.
-   The setting stays after a reboot.
+   The first time, it may print a link to turn this on. Open the link, allow
+   HTTPS, then go back to the terminal. It carries on by itself. Copy the
+   address that starts with `https://` and send it to yourself. The address
+   stays the same after a restart.
 
    **How to check it worked**
 
-   `tailscale serve status` shows `(tailnet only)` and
-   `proxy http://127.0.0.1:8090`.
+   The address opens the hub in Firefox on this PC (the first time can take a
+   few seconds). `tailscale serve status` shows the address again, with
+   `(tailnet only)` and `proxy http://127.0.0.1:8090`.
 
-4. **Install Tailscale on your phone or other computer.** Get the Tailscale
-   app from the App Store or Google Play, or from
-   <https://tailscale.com/download>. Sign in with the same account.
-
-   **How to check it worked**
-
-   The app shows your Linux PC as connected.
-
-5. **Open the hub.** On that device, open the address from step 3. The cards,
-   **Screen** and every button work as they do at home.
+4. **Stop the PC's sign-in from expiring.** Tailscale signs a device out after
+   about six months. If that happens while you are away, you can't open the
+   hub. Open <https://login.tailscale.com/admin/machines>, find the Linux PC,
+   click the menu at the end of its row, then **Disable key expiry**.
 
    **How to check it worked**
 
-   You see **BSS Hub** and your account cards.
+   A note next to the PC says that its expiry is disabled.
 
-**Keep it private.** Never use `tailscale funnel` for the hub. Funnel puts the
-page on the public internet, and the hub has no password: anyone with the
-address could open your accounts' screens and server links. Share the PC only
-with Tailscale users you trust with your accounts. To stop sharing the hub,
-run `sudo tailscale serve reset`.
+5. **Set up your phone.** Install Tailscale from the App Store (iOS 16 or
+   newer) or Google Play (Android 8 or newer). Open it, tap **Get Started**,
+   allow the VPN and sign in with the same account. Turn off Wi-Fi on the
+   phone, so that you test it as if you were away. Open the address from step 3.
+
+   **How to check it worked**
+
+   You see **BSS Hub** and your account cards. Tap a card's picture to open its
+   **Screen**. Your browser's **Add to Home Screen** opens the hub like an app.
+
+6. **Set up another computer (optional).** Get Tailscale for Windows, Mac or
+   Linux at <https://tailscale.com/download>. Sign in with the same account,
+   then open the address from step 3.
+
+   **How to check it worked**
+
+   You see the same hub page as on your phone.
+
+### If the hub doesn't open
+
+| What you see | What to do |
+|---|---|
+| The page never loads | The Tailscale app on your device must be connected and use the same account. Turn off any other VPN app. Check that the PC is on, awake and online. |
+| It works on mobile data but not on the work or school Wi-Fi | That network blocks VPN apps. Use mobile data on your phone. |
+| An error such as 502 | Tailscale works, but the hub isn't running. Open <http://localhost:8090> on the PC. If that fails too, restart the PC. |
+| You lost the address, or it stopped working | Run `tailscale serve status` on the PC. If it says `No serve config`, do step 3 again. |
+| It worked for months, then stopped | The PC's sign-in expired. Run `sudo tailscale up --force-reauth` on the PC and sign in again. Then do step 4. |
+
+### Keep it private
+
+- **The hub has no password.** Anyone who can open the address controls your
+  accounts and can see their screens and server links. Don't sign in to
+  Tailscale on a shared computer. Share the PC only with Tailscale users you
+  trust with your accounts.
+- **Never use `tailscale funnel` for the hub.** It puts the page on the public
+  internet.
+- **Lost a phone or laptop?** Remove it on the
+  [Machines page](https://login.tailscale.com/admin/machines).
+- **Don't click Close hub while you are away.** You have to start it again from
+  the PC.
+
+To stop sharing the hub, run `sudo tailscale serve reset`. It removes
+everything you shared with `tailscale serve`.

@@ -55,6 +55,10 @@
   .steps h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 19px; line-height: 1.3; }
   .step-number { flex: 0 0 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #1d1d1b; background: var(--honey); }
   .check { margin-bottom: 0; }
+  .check + p { margin-top: 10px; }
+  section > ul { margin: 0 0 18px; padding-left: 22px; }
+  section > ul li + li { margin-top: 6px; }
+  section > h3 { font-size: 20px; margin: 28px 0 10px; }
   details { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-top: 12px; }
   summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
   details p { margin: 6px 0 0; }
@@ -156,7 +160,7 @@
           <p>Check that a website opens on the laptop. Open the updater again and retry.</p>
         </details>
       </li>
-      <li>
+      <li id="awake">
         <h3><span class="step-number">3</span> Keep the laptop awake</h3>
         <p>Open <strong>System Settings</strong>, then <strong>Power Management</strong>.</p>
         <p>In the <strong>On A/C power</strong> column, set <strong>Suspend when inactive for</strong> to <strong>Never</strong>.</p>
@@ -336,35 +340,97 @@
   </section>
 
   <section aria-labelledby="away">
-    <h2 id="away">Use it at work or school</h2>
-    <p>Want to check your accounts at work, at school or on your phone? Tailscale links your own devices in a private network. Only your devices can open the hub. Nothing is opened to the internet.</p>
-    <p>Follow your school's or work's rules first. Some networks block VPN apps. A phone on mobile data works too.</p>
+    <h2 id="away">Use the hub away from home</h2>
+    <p>Open the hub on your phone, or on a computer at work or school. You get the same page as at home, with every card, button and <strong>Screen</strong>.</p>
+    <p>This uses <strong>Tailscale</strong>, a free app that links your own devices in a private network. Only your devices can open the hub. You don't change your router, and nothing is opened to the internet.</p>
+    <p><strong>Before you start:</strong></p>
+    <ul>
+      <li>Do steps 1 to 4 at home, on the Linux laptop that runs the hub.</li>
+      <li>Check that the hub opens there at <a class="url" href="http://localhost:8090">http://localhost:8090</a>.</li>
+      <li>Leave the laptop on, <a href="#awake">awake</a> and online when you go out.</li>
+      <li>Follow your work's or school's rules. If you can't install apps on their computer, use your phone.</li>
+    </ul>
     <ol class="steps" role="list">
       <li>
-        <h3><span class="step-number">1</span> Make a Tailscale account</h3>
-        <p>Sign up at <a class="url" href="https://tailscale.com">tailscale.com</a>. The free plan is enough. Use this one account on every device.</p>
+        <h3><span class="step-number">1</span> Install Tailscale on the laptop</h3>
+        <p>Open Terminal on the Linux laptop. Run this and type your Linux password if it asks:</p>
+        <div class="command"><pre tabindex="0"><code>curl -fsSL https://tailscale.com/install.sh | sh</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p class="check"><strong>You should see:</strong> <strong>Installation complete!</strong></p>
       </li>
       <li>
-        <h3><span class="step-number">2</span> Install Tailscale on the Linux laptop</h3>
-        <p>In Terminal on the hub's laptop:</p>
-        <div class="command"><pre tabindex="0"><code>curl -fsSL https://tailscale.com/install.sh | sh
-sudo tailscale up</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-        <p>Open the link it prints and sign in.</p>
-        <p class="check"><strong>You should see:</strong> this laptop in the Tailscale app's list of devices.</p>
+        <h3><span class="step-number">2</span> Sign in on the laptop</h3>
+        <div class="command"><pre tabindex="0"><code>sudo tailscale up</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+        <p>Terminal says <strong>To authenticate, visit:</strong> and prints a link. Open the link in Firefox.</p>
+        <p>Sign in with Google, Microsoft, GitHub or Apple. The first sign-in makes your free Tailscale account.</p>
+        <p>Remember which one you picked. Every device must use the same account.</p>
+        <p class="check"><strong>You should see:</strong> <strong>Success.</strong> in Terminal.</p>
       </li>
       <li>
-        <h3><span class="step-number">3</span> Share the hub</h3>
+        <h3><span class="step-number">3</span> Get the hub's private address</h3>
+        <p>This step puts the laptop's name in a public list of certificates. Nobody can get in with it. If the name includes your real name, change it first: on the <a href="https://login.tailscale.com/admin/machines">Machines page</a>, click the menu at the end of the laptop's row, then <strong>Edit machine name</strong>.</p>
         <div class="command"><pre tabindex="0"><code>sudo tailscale serve --bg 8090</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-        <p>If it asks to turn on HTTPS, open its link, allow it, then run the command again.</p>
-        <p class="check"><strong>You should see:</strong> the hub's new <strong>https://</strong> address and <strong>(tailnet only)</strong>. Copy the address. It stays after a restart.</p>
+        <p>The first time, Terminal may print a link to turn this on. Open the link, allow HTTPS, then go back to Terminal. It carries on by itself.</p>
+        <p class="check"><strong>You should see:</strong> <strong>Available within your tailnet:</strong> and an address that starts with <strong>https://</strong>.</p>
+        <p>Open that address in Firefox on the laptop. The first time can take a few seconds. When you see <strong>BSS Hub</strong>, send the address to yourself so you have it on your phone.</p>
+        <p>The address stays the same after a restart. To see it again, run:</p>
+        <div class="command"><pre tabindex="0"><code>tailscale serve status</code></pre><button class="copy" type="button" hidden>Copy</button></div>
       </li>
       <li>
-        <h3><span class="step-number">4</span> Open it on your phone or other computer</h3>
-        <p>Install the Tailscale app from the App Store, Google Play or <a class="url" href="https://tailscale.com/download">tailscale.com/download</a>. Sign in with the same account. Open the address from step 3.</p>
-        <p class="check"><strong>You should see:</strong> <strong>BSS Hub</strong> and your account cards. <strong>Screen</strong> works too.</p>
+        <h3><span class="step-number">4</span> Stop the laptop's sign-in from expiring</h3>
+        <p>Tailscale signs a device out after about six months. If that happens while you are away, you can't open the hub.</p>
+        <p>Open <a class="url" href="https://login.tailscale.com/admin/machines">login.tailscale.com/admin/machines</a>. Find the Linux laptop, click the menu at the end of its row, then click <strong>Disable key expiry</strong>.</p>
+        <p class="check"><strong>You should see:</strong> a note next to the laptop that its expiry is disabled.</p>
+      </li>
+      <li>
+        <h3><span class="step-number">5</span> Set up your phone</h3>
+        <p>Install <strong>Tailscale</strong> from the App Store or Google Play. It needs iOS 16 or Android 8, or newer.</p>
+        <p>Open it, tap <strong>Get Started</strong> and allow the VPN. Sign in with the same account as in step 2.</p>
+        <p>Now turn off Wi-Fi on the phone. This checks that it works away from home. Open the address from step 3 in the phone's browser.</p>
+        <p class="check"><strong>You should see:</strong> <strong>BSS Hub</strong> and your account cards. Tap a card's picture to open its <strong>Screen</strong>.</p>
+        <p>To open it like an app, use your browser's <strong>Add to Home Screen</strong>. On iPhone it is in Safari's <strong>Share</strong> menu. On Android it is in Chrome's <strong>⋮</strong> menu.</p>
+      </li>
+      <li>
+        <h3><span class="step-number">6</span> Set up another computer</h3>
+        <p>Skip this if you only use your phone.</p>
+        <p>Get Tailscale for Windows, Mac or Linux at <a class="url" href="https://tailscale.com/download">tailscale.com/download</a>. Sign in with the same account. On Windows, right-click the Tailscale icon near the clock and click <strong>Log in</strong>.</p>
+        <p>Open the address from step 3 and bookmark it.</p>
+        <p class="check"><strong>You should see:</strong> the same hub page as on your phone.</p>
       </li>
     </ol>
-    <p><strong>Keep it private.</strong> Never use <code>tailscale funnel</code> for the hub. Funnel puts it on the public internet, and the hub has no password. To stop sharing, run <code>sudo tailscale serve reset</code>.</p>
+
+    <h3 id="away-fix">If the hub doesn't open</h3>
+    <details>
+      <summary>The page never loads</summary>
+      <p>Open the Tailscale app on your phone or computer. It must be connected and use the same account as the laptop.</p>
+      <p>A phone runs one VPN at a time. Turn off any other VPN app.</p>
+      <p>Then check that the laptop is on, awake and online. In the Tailscale app's device list, it should be shown as connected.</p>
+    </details>
+    <details>
+      <summary>It works on mobile data but not on the work or school Wi-Fi</summary>
+      <p>That network blocks VPN apps. Use mobile data on your phone.</p>
+    </details>
+    <details>
+      <summary>The page shows an error such as 502</summary>
+      <p>Tailscale works, but the hub isn't running. At the laptop, open <a class="url" href="http://localhost:8090">http://localhost:8090</a>. If that fails too, restart the laptop.</p>
+    </details>
+    <details>
+      <summary>You lost the address, or it stopped working</summary>
+      <p>Run <code>tailscale serve status</code> on the laptop. If it says <strong>No serve config</strong>, do step 3 again.</p>
+    </details>
+    <details>
+      <summary>It worked for months, then stopped</summary>
+      <p>The laptop's sign-in expired. Run <code>sudo tailscale up --force-reauth</code> on the laptop and sign in again. Then do step 4.</p>
+    </details>
+
+    <h3 id="away-safe">Keep it private</h3>
+    <ul>
+      <li><strong>The hub has no password.</strong> Anyone who can open the address controls your accounts. Don't sign in to Tailscale on a shared computer.</li>
+      <li><strong>Never use <code>tailscale funnel</code> for the hub.</strong> It puts the page on the public internet.</li>
+      <li><strong>Lost a phone or laptop?</strong> Remove it on the <a href="https://login.tailscale.com/admin/machines">Machines page</a>.</li>
+      <li><strong>Don't click <em>Close hub</em> while you are away.</strong> You have to start it again from the laptop.</li>
+    </ul>
+    <p>To stop sharing the hub, run this on the laptop. It removes everything you shared with <code>tailscale serve</code>:</p>
+    <div class="command"><pre tabindex="0"><code>sudo tailscale serve reset</code></pre><button class="copy" type="button" hidden>Copy</button></div>
   </section>
 
   <section aria-labelledby="disconnects">
