@@ -38,7 +38,7 @@ case "${1:-}" in
     # Stopping bss-hub ends the hub and this script with it, so the stop runs in its own unit, after
     # the hub has answered.
     if running; then echo 'An update or uninstall is running; close the hub after it.'; exit 0; fi
-    host=$(hostname)
+    host=$(uname -n)
     who=$(getent group sudo | cut -d: -f4 | tr , '\n' | grep -v '^bss' | head -n 1 || true)
     systemd-run --quiet --unit=bss-close --collect "$lib/hub-admin" run-close
     echo "Closing the hub and every account (games, macros, screens) in a few seconds."

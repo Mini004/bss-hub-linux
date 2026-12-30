@@ -28,6 +28,10 @@ if [ -r /proc/driver/nvidia/version ]; then
   # NVIDIA only offers it with DRM modesetting, which driver 550 leaves off: sway then exits with
   # "Failed to create renderer" and the card says "session down" (Debian 13 + RTX 3060 Ti, 2026-12-08).
   if [ "$(cat /sys/module/nvidia_drm/parameters/modeset 2>/dev/null || echo N)" != Y ]; then
+    if [ -e /var/lib/bss/debian-revo/preinstalled ]; then
+      echo 'Enable NVIDIA DRM modesetting using your distribution and reboot first.' >&2
+      exit 1
+    fi
     if ! grep -rqsE '^\s*options\s+nvidia[-_]drm\b.*\bmodeset=1' /etc/modprobe.d; then
       echo 'options nvidia-drm modeset=1' > /etc/modprobe.d/bss-nvidia-drm-modeset.conf
       if [ -e /var/lib/bss/debian-revo/owned ]; then touch /var/lib/bss/debian-revo/modeset-created; fi

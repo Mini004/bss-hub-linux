@@ -78,8 +78,8 @@ EOD
   chown "$u:$u" "$c"
   systemctl --user -M "$u@" restart bss-sway.service
   # as revo-setup: restart returns before sway is up, and account-new's Cordial launcher would find no
-  # wayland-1. Sway starts websockify itself, so its noVNC port listening means the display is there.
-  for _ in $(seq 1 30); do ss -ltn | grep -q "127.0.0.1:$((6079 + n)) " && break; sleep 0.5; done
+  # wayland-1. Sway starts wayvnc itself, so wait for the same port the hub uses.
+  for _ in $(seq 1 30); do ss -ltn | grep -q "127.0.0.1:$((5899 + n)) " && break; sleep 0.5; done
   echo "alt $n: sway restarted with Xwayland"
 fi
 echo "alt $n set up for Aurex ($app): sign in to Cordial, Rejoin, then Start Aurex"
