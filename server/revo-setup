@@ -70,8 +70,8 @@ EOF
   systemctl --user -M "$u@" restart bss-sway.service
   # restart returns before sway is up. account-new starts Cordial's launcher right after this, which
   # then found no wayland-1, closed, and left the new account's Screen black (2026-12-08). Sway starts
-  # websockify itself, so its noVNC port listening means the display is there.
-  for _ in $(seq 1 30); do ss -ltn | grep -q "127.0.0.1:$((6079 + n)) " && break; sleep 0.5; done
+  # wayvnc itself, so wait for the same port the hub uses.
+  for _ in $(seq 1 30); do ss -ltn | grep -q "127.0.0.1:$((5899 + n)) " && break; sleep 0.5; done
   echo "alt $n: sway restarted with Xwayland; rejoin it (bss-ctl join $n)"
 fi
 echo "alt $n ($runtime) set up for Revo: sudo revo-alt$n start"

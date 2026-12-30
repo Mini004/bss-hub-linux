@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# Debian 12/13, Ubuntu 24.04/26.04 or Linux Mint 22 (distro.sh), root; all build and download work
-# happens on the destination PC.
+# By default use distro.sh and APT. Other x86-64 systemd hosts can supply their own packages.
 set -euo pipefail
-[ "$EUID" = 0 ] || { echo 'Run: sudo bash install.sh' >&2; exit 1; }
 B=$(cd -- "$(dirname -- "$0")" && pwd)
+case "$#:${1:-}" in
+  0:) preinstalled=no ;;
+  1:--preinstalled|1:--check-preinstalled) preinstalled=yes ;;
+  *) echo 'Usage: bash install.sh [--check-preinstalled | --preinstalled]' >&2; exit 2 ;;
+esac
+if [ "${1:-}" != --check-preinstalled ] && [ "$EUID" != 0 ]; then
+  echo 'Run install.sh with sudo, or use --check-preinstalled to check without root.' >&2
+  exit 1
+fi
 # Fail before installation if any shipped shell script is malformed.
 for script in "$B"/*.sh "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,revo-alt1,sober-window,cordial-env,cordial-join,cordial-hop,cordial-arrive,seat-hold,mem-cap,revo-update} \
     "$B"/server/aurex/{aurex-setup,aurex-alt,aurex-ctl,aurex-keep,cordial-hop,cordial-join}; do
@@ -12,10 +19,24 @@ done
 STATE=/var/lib/bss/debian-revo
 BUILD=/var/lib/bssbuild
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
-. "$B/distro.sh"
-# NVIDIA card with no driver or one below 555: stop before changing anything (nvidia-driver.sh fixes it).
-bash "$B/nvidia-driver.sh" --check
-[ "$(dpkg --print-architecture)" = amd64 ] || { echo 'Requires an x86-64 PC (Revo Linux Flatpak).' >&2; exit 1; }
+# Keep the same package ownership model on reruns, including hub-admin updates.
+if [ -e "$STATE/preinstalled" ]; then preinstalled=yes; fi
+if [ "$preinstalled" = yes ]; then
+  distro="Linux (preinstalled dependencies)"
+  old_wlroots=
+  [ "$(uname -m)" = x86_64 ] && [ "$(getconf LONG_BIT)" = 64 ] || { echo 'Requires x86-64 Linux.' >&2; exit 1; }
+  bash "$B/preinstalled.sh"
+  bash "$B/nvidia-driver.sh" --check-system
+  if [ "${1:-}" = --check-preinstalled ]; then exit 0; fi
+  if [ -e "$STATE/owned" ] && [ ! -e "$STATE/preinstalled" ]; then
+    echo 'Existing APT-managed install. Rerun without --preinstalled.' >&2
+    exit 1
+  fi
+else
+  . "$B/distro.sh"
+  bash "$B/nvidia-driver.sh" --check
+  [ "$(dpkg --print-architecture)" = amd64 ] || { echo 'Requires an x86-64 PC (Revo Linux Flatpak).' >&2; exit 1; }
+fi
 [ -d /run/systemd/system ] || { echo 'Boot normally with systemd.' >&2; exit 1; }
 exec 9>/run/lock/bss-debian-revo.lock
 flock -n 9 || { echo 'Install or uninstall is already running.' >&2; exit 1; }
@@ -28,14 +49,18 @@ if [ ! -e "$STATE/owned" ]; then
   done
   ! getent group bssalts >/dev/null || { echo 'Group bssalts already exists.' >&2; exit 1; }
   install -d -m 700 "$STATE" "$STATE/accounts"
+  if [ "$preinstalled" = yes ]; then
+    touch "$STATE/preinstalled"
+  else
+    dpkg-query -W -f='${binary:Package}\t${db:Status-Status}\n' | awk '$2=="installed" {print $1}' | sort -u > "$STATE/apt-before"
+  fi
   touch "$STATE/owned"
-  dpkg-query -W -f='${binary:Package}\t${db:Status-Status}\n' | awk '$2=="installed" {print $1}' | sort -u > "$STATE/apt-before"
 fi
 exec > >(tee -a /var/log/bss-debian-revo-install.log) 2>&1
 # grep, not comm: Ubuntu 26.04's sort and comm disagree on the order, and comm then listed packages
 # that were there before (grub-pc, libc-bin) as added.
 record_added() {
-  if [ -f "$STATE/apt-transaction" ]; then
+  if [ "$preinstalled" = no ] && [ -f "$STATE/apt-transaction" ]; then
     dpkg-query -W -f='${binary:Package}\t${db:Status-Status}\n' | awk '$2=="installed" {print $1}' | sort -u > "$STATE/apt-after"
     grep -vxFf "$STATE/apt-transaction" "$STATE/apt-after" >> "$STATE/apt-added" || true
     sort -u -o "$STATE/apt-added" "$STATE/apt-added"
@@ -51,15 +76,17 @@ record_added() {
 trap 'record_added; echo "Installation stopped. Fix the error and rerun install.sh." >&2' ERR
 echo "Installing on $distro; free disk space:"
 df -h / /var/lib
-apt-get -o DPkg::Lock::Timeout=900 update
-# Check candidates on the actual release before making changes.
-for p in "${packages[@]}"; do
-  apt-cache show "$p" >/dev/null 2>&1 || { echo "Package unavailable: $p" >&2; exit 1; }
-done
-record_added
-dpkg-query -W -f='${binary:Package}\t${db:Status-Status}\n' | awk '$2=="installed" {print $1}' | sort -u > "$STATE/apt-transaction"
-apt-get -o DPkg::Lock::Timeout=900 install -y "${packages[@]}"
-record_added
+if [ "$preinstalled" = no ]; then
+  apt-get -o DPkg::Lock::Timeout=900 update
+  # Check candidates on the actual release before making changes.
+  for p in "${packages[@]}"; do
+    apt-cache show "$p" >/dev/null 2>&1 || { echo "Package unavailable: $p" >&2; exit 1; }
+  done
+  record_added
+  dpkg-query -W -f='${binary:Package}\t${db:Status-Status}\n' | awk '$2=="installed" {print $1}' | sort -u > "$STATE/apt-transaction"
+  apt-get -o DPkg::Lock::Timeout=900 install -y "${packages[@]}"
+  record_added
+fi
 
 getent group bssalts >/dev/null || groupadd --system bssalts
 for u in bssbuild bsshub; do
@@ -69,6 +96,7 @@ for u in bssbuild bsshub; do
   fi
   [ "$(id -u "$u")" = "$(cat "$STATE/$u.uid")" ] || { echo "Ownership mismatch: $u" >&2; exit 1; }
 done
+for dir in /usr/local/bin /usr/local/sbin; do [ -d "$dir" ] || install -d "$dir"; done
 # Root helpers are installed from the bundle; no source checkout on this PC is needed.
 install -d /usr/local/lib/bss /etc/bss /usr/local/share/bss /var/lib/bss
 install -m 755 "$B"/server/{account-new,instance-new.sh,bss-ctl,hub-admin,macro-pick,revo-setup,revo-shim,sober-window,cordial-join,cordial-hop,cordial-arrive,seat-hold,mem-cap,revo-update} /usr/local/lib/bss/

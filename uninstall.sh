@@ -60,7 +60,7 @@ if [ -e "$STATE/modeset-created" ]; then
 fi
 # Purge only packages that were absent before installation. No autoremove.
 added=()
-if [ -s "$STATE/apt-added" ]; then
+if [ ! -e "$STATE/preinstalled" ] && [ -s "$STATE/apt-added" ]; then
   # apt-before too: installs before v0.5.0 on Ubuntu 26.04 could record packages that were already there.
   [ -s "$STATE/apt-before" ] || { echo 'No list of the packages from before the install; purging none.' >&2; : > "$STATE/apt-added"; }
   mapfile -t added < <(grep -vxFf "$STATE/apt-before" "$STATE/apt-added" | sort -u)

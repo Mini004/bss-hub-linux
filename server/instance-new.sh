@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create Roblox instance N: user bssN with a lingering systemd user session that runs a headless sway
-# on the render node (wlroots Vulkan renderer, 1280x720), plus wayvnc on 127.0.0.1:5899+N and noVNC on
-# 127.0.0.1:6079+N (view through the hub). Idempotent; rerun to repair.
+# on the render node (wlroots Vulkan renderer, 1280x720), plus wayvnc on 127.0.0.1:5899+N (view through the hub).
+# APT installs also serve standalone noVNC on 127.0.0.1:6079+N. Idempotent; rerun to repair.
 # Dependencies are installed by install.sh; GPU drivers belong to the desktop installation.
 # Usage: sudo bash instance-new.sh N
 set -euo pipefail
@@ -11,7 +11,12 @@ STATE=/var/lib/bss/debian-revo
 [ -e "$STATE/owned" ] || { echo 'Run install.sh first' >&2; exit 1; }
 U=bss$N
 VNC=$((5899 + N))
-WEB=$((6079 + N))
+# The hub serves noVNC and bridges directly to wayvnc. Keep the extra standalone
+# listener for existing APT setups without requiring websockify on other systems.
+standalone=
+if [ ! -e "$STATE/preinstalled" ]; then
+  standalone="exec websockify --web /usr/local/share/bss/novnc 127.0.0.1:$((6079 + N)) 127.0.0.1:$VNC"
+fi
 
 if id "$U" >/dev/null 2>&1; then
   [ -f "$STATE/accounts/$U" ] && [ "$(cat "$STATE/accounts/$U")" = "$(id -u "$U")" ] \
@@ -61,7 +66,7 @@ for_window [app_id="^(Cordial|org\.vinegarhq\.Sober)$"] fullscreen enable
 exec systemctl --user import-environment WAYLAND_DISPLAY
 # Remote view for sign-in and debugging, localhost only.
 exec wayvnc $VNC_LOG 127.0.0.1 $VNC
-exec websockify --web /usr/local/share/bss/novnc 127.0.0.1:$WEB 127.0.0.1:$VNC
+$standalone
 # Always keep a virtual keyboard + pointer on the seat: Cordial's keys die for good when the last
 # keyboard leaves the seat (see /usr/local/lib/bss/seat-hold).
 exec /usr/local/lib/bss/seat-hold
@@ -104,15 +109,15 @@ systemctl --user -M "$U@" daemon-reload
 systemctl --user -M "$U@" set-property app.slice MemoryHigh="$(/usr/local/lib/bss/mem-cap)"
 systemctl --user -M "$U@" enable bss-sway.service >/dev/null 2>&1
 systemctl --user -M "$U@" restart bss-sway.service
-web_up() { for _ in $(seq 1 20); do ss -ltn | grep -q "127.0.0.1:$WEB " && return; sleep 0.5; done; return 1; }
-if ! web_up && [ -e /dev/dri/renderD128 ]; then
+vnc_up() { for _ in $(seq 1 20); do ss -ltn | grep -q "127.0.0.1:$VNC " && return; sleep 0.5; done; return 1; }
+if ! vnc_up && [ -e /dev/dri/renderD128 ]; then
   # Old Intel and AMD chips have no Vulkan that sway can use
   echo "Vulkan screen did not start for $U: trying OpenGL" >&2
   sed -i 's/WLR_RENDERER=vulkan/WLR_RENDERER=gles2/' "$H/.config/systemd/user/bss-sway.service"
   systemctl --user -M "$U@" daemon-reload
   systemctl --user -M "$U@" reset-failed bss-sway.service 2>/dev/null || true
   systemctl --user -M "$U@" restart bss-sway.service
-  web_up || true
+  vnc_up || true
 fi
 echo "instance $N: user $U (uid $uid), sway $(systemctl --user -M "$U@" is-active bss-sway.service), groups: $(id -nG "$U")"
-ss -ltn | grep -E "127.0.0.1:($VNC|$WEB) " || echo "wayvnc/noVNC not listening yet"
+ss -ltn | grep -F "127.0.0.1:$VNC " || echo "wayvnc not listening yet"

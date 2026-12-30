@@ -13,7 +13,7 @@
 set -euo pipefail
 B=$(cd -- "$(dirname -- "$0")" && pwd)
 mode=${1:-install}
-case "$mode" in install|--dry-run|--check) ;; *) echo 'Usage: sudo bash nvidia-driver.sh [--dry-run]' >&2; exit 2 ;; esac
+case "$mode" in install|--dry-run|--check|--check-system) ;; *) echo 'Usage: sudo bash nvidia-driver.sh [--dry-run]' >&2; exit 2 ;; esac
 
 cards=()  # PCI device IDs of NVIDIA display controllers (class 0300 VGA, 0302 3D)
 for d in /sys/bus/pci/devices/*; do
@@ -28,10 +28,20 @@ if [ -r "$vfile" ]; then
 fi
 fine() { [ -n "$loaded" ] && [ "${loaded%%.*}" -ge 555 ]; }
 
-if [ "$mode" = --check ]; then
+if [ "$mode" = --check ] || [ "$mode" = --check-system ]; then
   if [ ${#cards[@]} -gt 0 ] && ! fine; then
     echo "NVIDIA card found, but the loaded driver is ${loaded:-none}. The games need 555 or newer." >&2
-    echo 'Run: sudo bash nvidia-driver.sh   then reboot and run install.sh again.' >&2
+    if [ "$mode" = --check-system ]; then
+      echo 'Install a supported NVIDIA driver with your distribution, then reboot.' >&2
+    else
+      echo 'Run: sudo bash nvidia-driver.sh   then reboot and run install.sh again.' >&2
+    fi
+    exit 1
+  fi
+  # Some distributions restrict reads of the module parameter to root.
+  if [ "$mode" = --check-system ] && [ -n "$loaded" ] && [ "$EUID" = 0 ] &&
+      [ "$(cat /sys/module/nvidia_drm/parameters/modeset 2>/dev/null || echo N)" != Y ]; then
+    echo 'Enable NVIDIA DRM modesetting using your distribution and reboot first.' >&2
     exit 1
   fi
   exit 0

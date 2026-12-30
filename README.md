@@ -54,11 +54,39 @@ automating.
 
 The installer checks the OS version. See [VALIDATION.md](VALIDATION.md) for what each test covered.
 
+### Other systemd distributions (experimental)
+
+On x86-64 Linux with systemd, you can supply the native dependencies yourself.
+The normal installer still uses APT on the supported systems above. On Arch, start
+with an up-to-date system and a working graphics driver including Vulkan. To
+install the host tools and check them before changing any hub state, run
+
+```bash
+mapfile -t packages < packages-arch.txt
+sudo pacman -S --needed "${packages[@]}"
+bash install.sh --check-preinstalled
+```
+
+On other distributions, use equivalent packages. The check looks for commands,
+fixed executable paths, development files, Python modules and English OCR data.
+It cannot test the graphics stack, portals, systemd user sessions or game login.
+For NVIDIA, install driver 555 or newer and enable DRM modesetting through your
+distribution. The driver installer here is only for the APT systems above.
+
+To install after checking, use `sudo bash install.sh --preinstalled`. This still
+creates Linux users, grants the hub access to sudo helpers, installs Flatpaks,
+downloads build inputs and starts system services. Use a trusted machine where
+all local users and processes can be trusted with the account screens. The hub
+serves noVNC through its built-in bridge, so no standalone websockify is needed.
+Reruns keep this choice. Uninstall leaves native packages to your package manager.
+The Arch package list and Rust build have been checked, but a complete game
+session on Arch has not been tested.
+
 ## Requirements
 
-- A 64-bit (amd64) PC with one of the systems above, its desktop and graphics driver working, and
+- A 64-bit (amd64) PC with a supported system or the experimental setup above, its desktop and graphics driver working, and
   systemd. AMD and Intel graphics need nothing extra.
-- Any NVIDIA card needs driver **555 or newer**, even with integrated graphics. If needed, run
+- Any NVIDIA card needs driver **555 or newer**, even with integrated graphics. On supported APT systems, if needed, run
   `sudo bash nvidia-driver.sh` and reboot first. For older cards, see the [NVIDIA setup](GUIDE.md#2-prepare-the-pc).
 - About **1.8 GB RAM per account**, macro included, plus the system. With an NVIDIA or AMD card and at least **2 GB of swap**,
   each account is held to 1.8 GB and the rest goes to swap. Without swap or on integrated graphics (no limit
@@ -145,7 +173,7 @@ or the [beginner guide](https://mini004.github.io/bss-hub-linux/guide.html#away)
 The hub (`bss-hub`, Rust) runs as `bsshub` and listens only on `127.0.0.1:8090`. It calls fixed root
 helpers through sudo (`bss-ctl`, `account-new`, `macro-pick`); thumbnails run as the account's own user.
 Every POST needs the header `X-BSS: 1`, so another website cannot press the buttons. Each account has
-linger, a headless 1280x720 sway session, wayvnc and websockify on loopback; the hub bridges noVNC to
+linger, a headless 1280x720 sway session, wayvnc on loopback (plus websockify on APT installs); the hub bridges noVNC to
 wayvnc. noVNC 1.6 is downloaded with its recorded checksum.
 
 `macro-pick` keeps the choice in `/etc/bss/macro`. Aurex 0.5.2's Flatpak is downloaded from its GitHub
