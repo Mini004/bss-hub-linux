@@ -657,7 +657,9 @@ no button: update them once with the command below.
 `/alt1` picks alt 1; the commands after it act on that alt, for example
 `/closeroblox`, `/openroblox`, `/graphics 2`, `/fps 20`, `/log` or `/screenshot`. One
 command for one alt also works as `alt1/closeroblox`, and `/all` picks every
-alt for the commands marked with `*`. `/installmacro`, `/removemacro`,
+alt for the commands marked with `*`: `/all /setlink LINK` gives every alt the
+same private server link, which the console neither shows nor keeps.
+`/installmacro`, `/removemacro`,
 `/reinstallroblox`, `/remove` (delete one account) and `/uninstall` (delete
 everything) ask you to type a word first. The console keeps its history and
 the picked alt in this browser.

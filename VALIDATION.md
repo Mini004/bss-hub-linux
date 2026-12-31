@@ -1,5 +1,18 @@
 # Validation
 
+## Questions in the page itself, 2026-12-31 (v0.5.9)
+
+A tester set the private server link of one account; after that no button of
+the hub did anything, and `/alt1 /setlink` said "cancelled" without asking.
+The page asked with the browser's own popups. A browser offers to block those
+after the first few, and then every question counts as cancelled. The page now
+asks by itself. `test/page.py` opens it in a headless browser that blocks
+popups, with a stand-in hub and three accounts. On v0.5.8 29 of its 37 checks
+fail; now all pass, in Chrome and Edge: every button and command that asks,
+cancelled and answered, two questions at once, and one link for every account
+(`/all /setlink LINK`), which the console neither shows nor keeps. Enter and
+Escape were pressed for real. Not tested: Firefox and Safari.
+
 ## Dark mode switch, 2026-12-31 (v0.5.8)
 
 In the browser pane (Chromium), with the data of a running hub: the switch

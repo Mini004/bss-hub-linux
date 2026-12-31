@@ -50,6 +50,11 @@
   body:not(.devmode) .dev { display: none; }
   #console input { flex: 1; font: 13px ui-monospace, Menlo, Consolas, monospace; padding: 5px 8px; border-radius: 6px;
     border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  dialog { box-sizing: border-box; width: min(460px, 92vw); padding: 16px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+  dialog::backdrop { background: rgb(0 0 0 / .5); }
+  dialog p { margin: 0 0 12px; white-space: pre-line; overflow-wrap: anywhere; }
+  dialog input { box-sizing: border-box; width: 100%; margin: 0 0 12px; font: inherit; padding: 6px 8px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 </style>
 </head>
 <body>
@@ -89,6 +94,11 @@
     <input id="cmd" autocomplete="off" spellcheck="false" placeholder="/help"><button>Run</button></form>
 </section>
 <main id="grid" aria-label="Alts"></main>
+<dialog id="pop" aria-labelledby="pop-text"><form method="dialog">
+  <p id="pop-text"></p>
+  <input id="pop-in" aria-labelledby="pop-text" autocomplete="off" spellcheck="false">
+  <button class="primary" value="ok">OK</button> <button id="pop-no" value="">Cancel</button>
+</form></dialog>
 <section aria-label="Add an account">
   <button id="add">+ Add Cordial account</button>
   <span id="add-status" role="status" class="muted">Adds a slot with the picked macro; open its viewer and sign in yourself.</span>
@@ -104,6 +114,21 @@ const grid = document.getElementById('grid');
 const cards = new Map();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const post = (url, body) => fetch(url, {method: 'POST', headers: {'X-BSS': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+// Questions and answers in the page itself, not by prompt/confirm/alert: after a few of those a browser offers to
+// block them, and then every button here did nothing (a tester, 2026-12-31). One at a time; the next one waits.
+const pop = document.getElementById('pop'), popIn = document.getElementById('pop-in');
+let popped = Promise.resolve();
+const dialog = (text, cancel, value) => popped = popped.then(() => new Promise(done => {
+  document.getElementById('pop-text').textContent = text;
+  document.getElementById('pop-no').hidden = !cancel;
+  popIn.hidden = value === undefined; popIn.value = value ?? '';
+  pop.returnValue = '';
+  pop.onclose = () => done(pop.returnValue === 'ok' ? popIn.value : null);
+  pop.showModal(); popIn.select();
+}));
+const tell = text => dialog(text, false);
+const sure = async text => await dialog(text, true) !== null;
+const enter = (text, value = '') => dialog(text, true, value);  // null when cancelled
 // Copy link (the user's wish, 12-05): alt n's own private server link to the clipboard,
 // never shown on the page. navigator.clipboard needs https; plain http falls back to execCommand.
 async function copyText(text) {
@@ -115,7 +140,7 @@ async function copyText(text) {
 }
 async function copyLink(n, btn) {
   const r = await fetch(`/api/link/${n}`, {headers: {'X-BSS': '1'}});
-  if (!r.ok) return alert(await r.text());
+  if (!r.ok) return tell(await r.text());
   await copyText(await r.text());
   btn.textContent = 'Copied';
   setTimeout(() => { btn.textContent = 'Copy link'; }, 1500);
@@ -137,44 +162,44 @@ function card(i) {
   const m = i.macro || 'Revo';
   revo.onclick = async () => {
     const running = revo.dataset.running === '1';
-    if (running && !confirm(`Restart ${m} on ${i.label}? Its macro stops (press Start in it again); its settings stay.`)) return;
+    if (running && !await sure(`Restart ${m} on ${i.label}? Its macro stops (press Start in it again); its settings stay.`)) return;
     revo.disabled = true; revo.textContent = running ? `Restarting ${m}…` : `Starting ${m}…`;
     const r = await post(`/api/instances/${i.n}/revo`);
     revo.disabled = false; revo.textContent = running ? `Restart ${m}` : `Start ${m}`;
-    alert(await r.text());
+    tell(await r.text());
   };
   el.querySelector('[data-verb]').onclick = async () => {
-    if (!confirm(`Restart ${i.label}'s game into its server?`)) return;
+    if (!await sure(`Restart ${i.label}'s game into its server?`)) return;
     const r = await post(`/api/instances/${i.n}/join`);
-    alert(await r.text());
+    tell(await r.text());
   };
   el.querySelector('[data-close]').onclick = async () => {
-    if (!confirm(`Close Roblox on ${i.label}? Rejoin opens it again.`)) return;
+    if (!await sure(`Close Roblox on ${i.label}? Rejoin opens it again.`)) return;
     const r = await post(`/api/instances/${i.n}/stop`);
-    alert(await r.text());
+    tell(await r.text());
   };
   el.querySelector('[data-link]').onclick = async () => {
     const now = await fetch(`/api/instances/${i.n}/server-link`).then(r => r.text());
-    const link = prompt(`${i.label}: ${now}\n\nPaste a new private server link (empty removes it; the link is never shown again):`);
+    const link = await enter(`${i.label}: ${now}\n\nPaste a new private server link (empty removes it; the link is never shown again):`);
     if (link === null) return;
     const r = await post(`/api/instances/${i.n}/server-link`, {link});
-    alert(await r.text());
+    tell(await r.text());
   };
   el.querySelector('[data-gfx]').onclick = async () => {
-    const level = prompt(`${i.label}: Roblox graphics quality, 1 (lowest) to 10, or 0 for Automatic.\nKept on every start; a running game restarts with it.`);
+    const level = await enter(`${i.label}: Roblox graphics quality, 1 (lowest) to 10, or 0 for Automatic.\nKept on every start; a running game restarts with it.`);
     if (level === null) return;
     const r = await post(`/api/instances/${i.n}/graphics`, {level});
-    alert(await r.text());
+    tell(await r.text());
   };
   el.querySelector('[data-fps]').onclick = async () => {
-    const fps = prompt(`${i.label}: the game's frame limit, 10 to 60. 30 is normal; 20 uses about a third less CPU for the game.\nWorks on a running game within about 2 minutes, without a restart. If the macro walks or collects worse, go back to 30.`);
+    const fps = await enter(`${i.label}: the game's frame limit, 10 to 60. 30 is normal; 20 uses about a third less CPU for the game.\nWorks on a running game within about 2 minutes, without a restart. If the macro walks or collects worse, go back to 30.`);
     if (fps === null) return;
     const r = await post(`/api/instances/${i.n}/fps`, {fps});
-    alert(await r.text());
+    tell(await r.text());
   };
   el.querySelector('[data-rename]').onclick = async () => {
-    const r = await rename(i.n, prompt(`New name for ${i.label} (up to 24 letters, digits, spaces, . - _; empty: Alt ${i.n}):`, i.label));
-    if (r) alert(r);
+    const r = await rename(i.n, await enter(`New name for ${i.label} (up to 24 letters, digits, spaces, . - _; empty: Alt ${i.n}):`, i.label));
+    if (r) tell(r);
   };
   grid.appendChild(el);
   // i stays the card's own: refresh() keeps i.label current, so the buttons' questions use the new name
@@ -295,13 +320,13 @@ async function updateCheck() {
   btn.hidden = !behind;
 }
 async function startUpdate() {
-  if (!confirm(`Update the hub to v${latest}? It downloads and builds for 5 to 15 minutes, then the hub restarts. Games keep running.`)) return '';
+  if (!await sure(`Update the hub to v${latest}? It downloads and builds for 5 to 15 minutes, then the hub restarts. Games keep running.`)) return '';
   const r = await post('/api/admin/update');
   const t = await r.text();
   if (r.ok) { updating = true; updateCheck(); }
   return t;
 }
-document.getElementById('update').onclick = async () => { const t = await startUpdate(); if (t) alert(t); };
+document.getElementById('update').onclick = async () => { const t = await startUpdate(); if (t) tell(t); };
 
 // Rename (dev mode, the user's wish 12-20): the alt's name on this page. null (cancelled) does nothing,
 // "" gives back "Alt N".
@@ -317,7 +342,7 @@ async function rename(n, name) {
 // shows the commands that start it again on that PC, which hub-admin prints with the PC's name.
 let closed = false;
 async function closeHub() {
-  if (!confirm("Close the hub? Every account's game, macro and screen closes too, and this page stops working. The next screen shows the command that starts it again.")) return 'cancelled';
+  if (!await sure("Close the hub? Every account's game, macro and screen closes too, and this page stops working. The next screen shows the command that starts it again.")) return 'cancelled';
   const r = await post('/api/admin/close');
   const t = await r.text();
   if (!r.ok) return t;
@@ -337,17 +362,18 @@ async function closeHub() {
   };
   return '';
 }
-document.getElementById('close-hub').onclick = async () => { const t = await closeHub(); if (t && t !== 'cancelled') alert(t); };
+document.getElementById('close-hub').onclick = async () => { const t = await closeHub(); if (t && t !== 'cancelled') tell(t); };
 
 // Dev mode console (12-18): Natro's remote commands, for this hub. The page only calls the hub's own API;
 // nothing runs in the background.
 const out = document.getElementById('out'), cmdIn = document.getElementById('cmd');
 const store = {get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
                set: (k, v) => localStorage.setItem(k, JSON.stringify(v))};
-let alt = store.get('bss-alt', null), hist = store.get('bss-history', []), hpos = hist.length, last = [];
+const noLink = line => line.replace(/(setlink\s+)\S.*/i, '$1(link)');  // a link stays out of the console and its history
+let alt = store.get('bss-alt', null), hist = store.get('bss-history', []).map(noLink), hpos = hist.length, last = [];
 const say = (t, cls) => { const s = document.createElement('div'); if (cls) s.className = cls; s.textContent = t; out.appendChild(s); out.scrollTop = out.scrollHeight; };
 const setAlt = n => { alt = n; store.set('bss-alt', n); document.getElementById('cmd-prompt').textContent = (n === null ? 'hub' : n === 'all' ? 'all' : `alt${n}`) + '>'; };
-const ask = (what, word) => prompt(`${what}\n\nType ${word} to confirm:`) === word;
+const ask = async (what, word) => await enter(`${what}\n\nType ${word} to confirm:`) === word;
 const call = async (url, body) => { const r = await post(url, body); return (await r.text()).trim() || (r.ok ? 'done' : `error ${r.status}`); };
 const ALT_CMDS = {  // name: [help, run(n, arg)]; all: true = also for /all
   openroblox: ['open Roblox into its server (Rejoin)', n => call(`/api/instances/${n}/join`), true],
@@ -359,21 +385,21 @@ const ALT_CMDS = {  // name: [help, run(n, arg)]; all: true = also for /all
   fps: ['fps N: frame limit 10 to 60, 30 is normal, lower uses less CPU; no restart', (n, a) => call(`/api/instances/${n}/fps`, {fps: a || ''}), true],
   restart: ['restart its whole screen session (game, macro, viewer)', n => call(`/api/instances/${n}/restart`)],
   link: ['which server link it joins with (never the link)', n => fetch(`/api/instances/${n}/server-link`).then(r => r.text())],
-  setlink: ['set its private server link (asks; empty removes it)', async n => {
-    const link = prompt(`Alt ${n}: paste a private server link (empty removes it; never shown again):`);
-    return link === null ? 'cancelled' : call(`/api/instances/${n}/server-link`, {link}); }],
+  setlink: ['setlink LINK: its private server link; alone it asks, and empty removes it', async (n, a) => {
+    const link = a || await enter(`Alt ${n}: paste a private server link (empty removes it; never shown again):`);
+    return link === null ? 'cancelled' : call(`/api/instances/${n}/server-link`, {link}); }, true],
   screenshot: ['a picture of its screen', async n => {
     const img = new Image(); img.alt = `alt ${n}'s screen`; img.src = `/thumb/${n}?t=${Date.now()}`;
     out.appendChild(img); out.scrollTop = out.scrollHeight; return ''; }],
   log: ['recent lines of its game and macro (codes masked)', n => call(`/api/instances/${n}/log`)],
-  reinstallroblox: ['delete its Roblox download so Cordial downloads it again; sign-in stays', n =>
-    ask(`Delete alt ${n}'s Roblox download? Its game closes; then click Download Roblox in its Screen.`, `alt${n}`) ? call(`/api/instances/${n}/roblox-reinstall`) : 'cancelled'],
+  reinstallroblox: ['delete its Roblox download so Cordial downloads it again; sign-in stays', async n =>
+    await ask(`Delete alt ${n}'s Roblox download? Its game closes; then click Download Roblox in its Screen.`, `alt${n}`) ? call(`/api/instances/${n}/roblox-reinstall`) : 'cancelled'],
   rename: ['rename NAME: its name on this page (/rename alone: Alt N again)', (n, a) => rename(n, a)],
   installmacro: ['put the picked macro on it', n => call(`/api/instances/${n}/macro-install`)],
-  removemacro: ['take its macro off (its settings are kept for /installmacro)', n =>
-    ask(`Remove the macro from alt ${n}?`, `alt${n}`) ? call(`/api/instances/${n}/macro-remove`) : 'cancelled'],
-  remove: ['DELETE this account: its Linux user, home, Roblox sign-in and macro settings', n =>
-    ask(`Delete alt ${n} for good? Its sign-in and macro settings go too. This cannot be undone.`, `alt${n}`) ? call(`/api/instances/${n}/account-remove`) : 'cancelled'],
+  removemacro: ['take its macro off (its settings are kept for /installmacro)', async n =>
+    await ask(`Remove the macro from alt ${n}?`, `alt${n}`) ? call(`/api/instances/${n}/macro-remove`) : 'cancelled'],
+  remove: ['DELETE this account: its Linux user, home, Roblox sign-in and macro settings', async n =>
+    await ask(`Delete alt ${n} for good? Its sign-in and macro settings go too. This cannot be undone.`, `alt${n}`) ? call(`/api/instances/${n}/account-remove`) : 'cancelled'],
 };
 const HUB_CMDS = {
   help: ['this list', () => [
@@ -395,16 +421,17 @@ const HUB_CMDS = {
   stats: ['CPU, load, stalls and RAM of this PC, and each account\'s RAM against its limit, swap and CPU', () => call('/api/admin/stats')],
   addaccount: ['add an account with the picked macro', () => post('/api/accounts').then(async r => r.ok ? `added alt ${(await r.json()).n}: open its Screen and sign in` : r.text())],
   macro: ['which macro new accounts get', () => macro.macro ? NAMES[macro.macro] || macro.macro : 'none picked'],
-  uninstall: ['REMOVE the whole hub, every account and Cordial (as uninstall.sh)', () =>
-    ask('Uninstall the hub? Every account, its sign-in and macro settings, Cordial and the hub are deleted. This cannot be undone.', 'REMOVE')
-      && ask('Really delete everything?', 'REMOVE') ? call('/api/admin/uninstall') : 'cancelled'],
+  uninstall: ['REMOVE the whole hub, every account and Cordial (as uninstall.sh)', async () =>
+    await ask('Uninstall the hub? Every account, its sign-in and macro settings, Cordial and the hub are deleted. This cannot be undone.', 'REMOVE')
+      && await ask('Really delete everything?', 'REMOVE') ? call('/api/admin/uninstall') : 'cancelled'],
   closehub: ['CLOSE the hub and every account; shows the command that starts it again', () => closeHub()],
   clear: ['clear this console', () => { out.textContent = ''; return ''; }],
 };
 async function run(line) {
   line = line.trim(); if (!line) return;
-  say(`${document.getElementById('cmd-prompt').textContent} ${line}`, 'muted');
-  hist = hist.filter(h => h !== line).concat(line).slice(-100); store.set('bss-history', hist); hpos = hist.length;
+  const shown = noLink(line);
+  say(`${document.getElementById('cmd-prompt').textContent} ${shown}`, 'muted');
+  hist = hist.filter(h => h !== shown).concat(shown).slice(-100); store.set('bss-history', hist); hpos = hist.length;
   // alt3/closeroblox, /alt3 closeroblox, /alt 3 closeroblox, /alt3, /closeroblox
   let m = line.replace(/^\//, '').match(/^alt\s*(\d+|all)(?:[\/\s]+(.*))?$/i), target = alt, rest = line.replace(/^\//, '');
   if (m) { if (!m[2]) return say(await HUB_CMDS.alt[1](m[1].toLowerCase())); target = m[1].toLowerCase() === 'all' ? 'all' : Number(m[1]); rest = m[2].replace(/^\//, ''); }
