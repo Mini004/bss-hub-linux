@@ -4,15 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BSS Hub</title>
+<script>
+  // The Dark mode switch: its last choice in this browser, else the device's own setting. Before the
+  // styles, so the page never flashes in the other colours.
+  const deviceDark = matchMedia('(prefers-color-scheme: dark)');
+  function applyTheme() {
+    return document.documentElement.dataset.theme = localStorage.getItem('bss-theme') || (deviceDark.matches ? 'dark' : 'light');
+  }
+  applyTheme();
+</script>
 <style>
   :root {
     --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a64; --line: #e3e1da;
     --accent: #c98a00; --ok: #1f8a4c; --info: #2f6fd6; --bad: #c0392b; --chip: #efede6;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #141412; --panel: #1d1d1a; --ink: #ecebe6; --muted: #a09f98; --line: #2e2d29;
-      --accent: #f0b429; --ok: #3fbf74; --info: #6aa1ff; --bad: #ef6b5b; --chip: #26251f; }
-  }
+  :root[data-theme=dark] { color-scheme: dark; --bg: #141412; --panel: #1d1d1a; --ink: #ecebe6; --muted: #a09f98; --line: #2e2d29;
+    --accent: #f0b429; --ok: #3fbf74; --info: #6aa1ff; --bad: #ef6b5b; --chip: #26251f; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 20px; }
   h1 { margin: 0; font-size: 20px; }
@@ -52,6 +59,7 @@
     <span class="chip" id="version">…</span> <button id="update" hidden>Update now</button>
     <button id="dev" aria-pressed="false">Dev mode</button>
     <button id="close-hub">Close hub</button>
+    <label class="chip"><input type="checkbox" role="switch" id="dark"> Dark mode</label>
     <span class="chip" id="host">connecting…</span></span>
 </header>
 <section id="macro" aria-labelledby="macro-title" hidden>
@@ -86,6 +94,12 @@
   <span id="add-status" role="status" class="muted">Adds a slot with the picked macro; open its viewer and sign in yourself.</span>
 </section>
 <script>
+const darkSwitch = document.getElementById('dark');
+const showTheme = () => { darkSwitch.checked = applyTheme() === 'dark'; };
+darkSwitch.onchange = () => { localStorage.setItem('bss-theme', darkSwitch.checked ? 'dark' : 'light'); showTheme(); };
+deviceDark.onchange = showTheme;
+showTheme();
+
 const grid = document.getElementById('grid');
 const cards = new Map();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));

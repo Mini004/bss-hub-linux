@@ -1,5 +1,27 @@
 # Validation
 
+## Dark mode switch, 2026-12-31 (v0.5.8)
+
+In the browser pane (Chromium), with the data of a running hub: the switch
+changed the colours both ways, the choice was still there after opening the
+page again, and without a choice the page followed the device's setting. At a
+phone's width (375 pixels) the header still fitted. The guide page has no
+switch. Not tested: Firefox and Safari.
+
+## Right-drag camera in Screen, 2026-12-31 (v0.5.8)
+
+On a signed-in Revo account (Ubuntu 26.04, GTX 960), a script held the right
+button, dragged 160 pixels, let go, and then moved the mouse without a button,
+through the same VNC server that **Screen** uses. The number is the average
+change per pixel value between two pictures of the game. Before: 31 and 49
+after letting go, so the camera still followed the mouse. With
+`CORDIAL_NO_POINTER_LOCK=1`: 1.0 to 4.9 in four runs, about as much as the
+picture changes by itself, and dragging back gave the first view again (1.1 to
+6.7). Aurex accounts had this setting already. The camera stops turning at the
+edge of the Screen, because the mouse is no longer moved back to the middle.
+Seven more Revo accounts got the setting. Not tested: a new account's first
+game, opened from Cordial's own window.
+
 ## Revolution Macro updates itself, 2026-12-25 (v0.5.7)
 
 In a fresh Debian 13 container with systemd: v0.5.6 installed, a Revo file from

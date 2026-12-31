@@ -60,9 +60,9 @@ if [ "$runtime" = cordial ] && [[ "$verb" = join* ]]; then
       if as_user flatpak kill io.github.luohoa97.Cordial 2>/dev/null; then sleep 2; fi
       # The settings of cordial-join, so a game opened from inside Roblox works with the macro too
       aurex=()
-      [ ! -e "/etc/bss/aurex-$n" ] || aurex=(--setenv=CORDIAL_SECRET_STORE=file --setenv=CORDIAL_NO_POINTER_LOCK=1)
+      [ ! -e "/etc/bss/aurex-$n" ] || aurex=(--setenv=CORDIAL_SECRET_STORE=file)
       systemd-run --quiet --user -M "$u@" --unit=game --collect --setenv=WAYLAND_DISPLAY=wayland-1 \
-        --setenv=CORDIAL_X11=1 --setenv=CORDIAL_DEV_CONTROL=1 "${aurex[@]}" "${CORDIAL_ENV[@]}" "${CORDIAL_CMD[@]}"
+        --setenv=CORDIAL_X11=1 --setenv=CORDIAL_DEV_CONTROL=1 --setenv=CORDIAL_NO_POINTER_LOCK=1 "${aurex[@]}" "${CORDIAL_ENV[@]}" "${CORDIAL_CMD[@]}"
       systemctl --user -M "$u@" stop sober-window.service 2>/dev/null || true
       systemd-run --quiet --user -M "$u@" --unit=sober-window --collect /usr/local/lib/bss/sober-window
     fi
@@ -121,8 +121,9 @@ start_client() {  # $1 = roblox:// link
       . /usr/local/lib/bss/cordial-env
       # /etc/bss/x11-N: the game window on Xwayland (CORDIAL_X11) with Sober's WM_CLASS, for Revo
       # (needs `xwayland enable` in that alt's sway; same as cordial-join)
+      # CORDIAL_NO_POINTER_LOCK: else a right-drag in Screen keeps turning the camera (see cordial-join)
       local x11=()
-      [ -e "/etc/bss/x11-$n" ] && x11=(--setenv=CORDIAL_X11=1 --setenv=CORDIAL_DEV_CONTROL=1)
+      [ -e "/etc/bss/x11-$n" ] && x11=(--setenv=CORDIAL_X11=1 --setenv=CORDIAL_DEV_CONTROL=1 --setenv=CORDIAL_NO_POINTER_LOCK=1)
       systemd-run --quiet --user -M "$u@" --unit=game --collect --description="Roblox (Cordial) for $u" \
         --setenv=WAYLAND_DISPLAY=wayland-1 "${x11[@]}" "${CORDIAL_ENV[@]}" "${CORDIAL_CMD[@]}" \
         --profile default --play "$link"
